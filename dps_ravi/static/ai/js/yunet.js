@@ -92,8 +92,9 @@ window.YuNet = (function () {
     return inter / (a[2] * a[3] + b[2] * b[3] - inter + 1e-9);
   }
 
-  function detect(sess, source, srcW, srcH) {
+  function detect(sess, source, srcW, srcH, opts) {
     var cfg = AIModels.CFG;
+    var scoreThresh = (opts && opts.score) || cfg.YUNET_SCORE;
     var lb = letterboxBlob(source, srcW, srcH, cfg.YUNET_SIZE);
     var size = cfg.YUNET_SIZE;
     var input = new ort.Tensor('float32', lb.blob, [1, 3, size, size]);
@@ -114,7 +115,7 @@ window.YuNet = (function () {
         var stride = cols * rows;
         for (var idx = 0; idx < stride; idx++) {
           var sc = Math.sqrt(clamp01(cls[idx]) * clamp01(obj[idx]));
-          if (sc < cfg.YUNET_SCORE) continue;
+          if (sc < scoreThresh) continue;
           var r = Math.floor(idx / cols), c = idx % cols;
           var cx = (c + bbox[idx * 4]) * s;
           var cy = (r + bbox[idx * 4 + 1]) * s;
@@ -131,22 +132,72 @@ window.YuNet = (function () {
           faces.push({ x: x1, y: y1, w: w, h: h, score: sc, kps: k });
         }
       }
-      // greedy NMS, score descending
-      faces.sort(function (a, b) { return b.score - a.score; });
-      var keep = [];
-      for (var i = 0; i < faces.length; i++) {
-        var f = faces[i], ok = true;
-        for (var j2 = 0; j2 < keep.length; j2++) {
-          if (iou([f.x, f.y, f.w, f.h], [keep[j2].x, keep[j2].y, keep[j2].w, keep[j2].h]) >= cfg.YUNET_NMS) { ok = false; break; }
-        }
-        if (ok) keep.push(f);
+      return nms(faces);
+    });
+  }
+
+  // greedy NMS, score descending
+  function nms(faces) {
+    var cfg = AIModels.CFG;
+    faces.sort(function (a, b) { return b.score - a.score; });
+    var keep = [];
+    for (var i = 0; i < faces.length; i++) {
+      var f = faces[i], ok = true;
+      for (var j = 0; j < keep.length; j++) {
+        if (iou([f.x, f.y, f.w, f.h], [keep[j].x, keep[j].y, keep[j].w, keep[j].h]) >= cfg.YUNET_NMS) { ok = false; break; }
       }
-      return keep;
+      if (ok) keep.push(f);
+    }
+    return keep;
+  }
+
+  // 2x2 overlapping tiles (24% overlap so a face on a seam is whole in at
+  // least one tile). Each tile is letterboxed to the same 640px input, so
+  // faces land ~2x larger than in a single full-frame pass.
+  function tileBoxes(w, h) {
+    var tw = Math.round(w * 0.62), th = Math.round(h * 0.62);
+    var xs = [0, w - tw], ys = [0, h - th];
+    var out = [];
+    for (var i = 0; i < ys.length; i++) {
+      for (var j = 0; j < xs.length; j++) {
+        out.push({ x: xs[j], y: ys[i], w: tw, h: th });
+      }
+    }
+    return out;
+  }
+
+  // Full-frame detection plus an optional tiled pass. A whole-class shot
+  // downscaled once to 640px drops distant faces under the score threshold;
+  // the tiles recover them. `opts.tile` is throttled by the caller.
+  function detectMulti(sess, source, srcW, srcH, opts) {
+    opts = opts || {};
+    return detect(sess, source, srcW, srcH, { score: opts.score }).then(function (faces) {
+      var minFaces = opts.minFaces || 0;
+      if (!opts.tile || faces.length >= minFaces) return faces;
+      if (srcW < 640 || srcH < 480) return faces;
+      var all = faces.slice();
+      var chain = Promise.resolve();
+      tileBoxes(srcW, srcH).forEach(function (t) {
+        chain = chain.then(function () {
+          var cv = document.createElement('canvas');
+          cv.width = t.w; cv.height = t.h;
+          cv.getContext('2d').drawImage(source, t.x, t.y, t.w, t.h, 0, 0, t.w, t.h);
+          return detect(sess, cv, t.w, t.h, { score: opts.score }).then(function (tf) {
+            tf.forEach(function (f) {
+              all.push({
+                x: f.x + t.x, y: f.y + t.y, w: f.w, h: f.h, score: f.score,
+                kps: f.kps.map(function (p) { return [p[0] + t.x, p[1] + t.y]; })
+              });
+            });
+          });
+        });
+      });
+      return chain.then(function () { return nms(all); });
     });
   }
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 
-  return { detect: detect };
+  return { detect: detect, detectMulti: detectMulti };
 })();

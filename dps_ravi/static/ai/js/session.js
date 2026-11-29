@@ -14,7 +14,16 @@ window.SessionUI = (function () {
     processed: 0,
     fpsWindowStart: 0,
     fpsCount: 0,
-    reviewData: null
+    reviewData: null,
+    frameCanvas: null,
+    brightCanvas: null,
+    lastBrightness: 0,
+    frameLuma: null,
+    lastHealth: 0,
+    lastVideoTime: -1,
+    frozenCount: 0,
+    stallCount: 0,
+    lastRecover: 0
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -96,6 +105,12 @@ window.SessionUI = (function () {
       }).then(function (info) {
         if (!info.gallerySize) throw new Error('No enrolled face vectors found for this class');
         state.running = true;
+        state.frameLuma = null;
+        state.lastBrightness = 0;
+        state.lastHealth = 0;
+        state.lastVideoTime = -1;
+        state.frozenCount = 0;
+        state.stallCount = 0;
         state.processed = 0;
         state.fpsWindowStart = performance.now();
         state.fpsCount = 0;
@@ -271,13 +286,18 @@ window.SessionUI = (function () {
     if (!state.running) return;
     var video = $('ai-video');
     if (!video.videoWidth) { scheduleNext(200); return; }
+    checkVideoHealth(video);
     var w = video.videoWidth, h = video.videoHeight;
-    var frame = document.createElement('canvas');
-    frame.width = w; frame.height = h;
+    // Reuse one capture canvas instead of allocating a full-frame canvas per
+    // tick (garbage from that alone drags the frame rate down).
+    var frame = state.frameCanvas || (state.frameCanvas = document.createElement('canvas'));
+    if (frame.width !== w) frame.width = w;
+    if (frame.height !== h) frame.height = h;
     var ctx = frame.getContext('2d');
     ctx.drawImage(video, 0, 0);
     var img = ctx.getImageData(0, 0, w, h);
     var rgb = { data: img.data, w: w, h: h };
+    checkBrightness(frame);
 
     AIPipeline.processFrame(frame, rgb, w, h).then(function (result) {
       if (!state.running) return;
@@ -292,15 +312,97 @@ window.SessionUI = (function () {
       if (result) {
         drawOverlay(result.faces, w, h);
         renderLive(result);
-        if (result.stats.active === 0) setStage('No faces — frame the class in view');
-        else if (result.stats.spoofNow > 0) setStage('⚠ Possible spoof (photo/screen) detected — verify');
-        else setStage(result.stats.recognized + ' recognized · ' + result.stats.unknown + ' unknown');
+        if (state.frameLuma !== null && state.frameLuma < 12) {
+          setStage('Camera image is black — check the lens cover, lighting or camera permission');
+        } else if (result.stats.active === 0) {
+          setStage('No faces — frame the class in view');
+        } else if (result.stats.spoofNow > 0) {
+          setStage('⚠ Possible spoof (photo/screen) detected — verify');
+        } else if (result.stats.tooSmall >= result.stats.active && result.stats.recognized === 0) {
+          setStage('Faces too small to recognize — move closer (need ≥' + AIModels.CFG.MIN_RECOGNIZE_SIDE + 'px)');
+        } else {
+          setStage(result.stats.recognized + ' recognized · ' + result.stats.unknown + ' unknown');
+        }
       }
-      scheduleNext(120);
+      scheduleNext(30);
     }).catch(function (e) {
       console.error(e);
       scheduleNext(400);
     });
+  }
+
+  // A stalled MediaStream keeps handing back the same frame, so the loop runs
+  // at a healthy fps and detects nothing. Watch the track state and the video
+  // clock and re-attach or re-open the camera when it stops advancing.
+  function checkVideoHealth(video) {
+    var now = performance.now();
+    if (now - state.lastHealth < 1000) return;
+    state.lastHealth = now;
+    var track = state.stream && state.stream.getVideoTracks()[0];
+    if (!track) return;
+    if (track.readyState === 'ended') { recoverCamera('camera track ended'); return; }
+    if (video.readyState < 2) state.stallCount++; else state.stallCount = 0;
+    if (video.currentTime === state.lastVideoTime) {
+      state.frozenCount++;
+    } else {
+      state.frozenCount = 0;
+      state.lastVideoTime = video.currentTime;
+    }
+    if (state.frozenCount >= 3 || state.stallCount >= 3) recoverCamera('camera stream stalled');
+  }
+
+  function recoverCamera(reason) {
+    var now = performance.now();
+    if (now - state.lastRecover < 5000) return;
+    state.lastRecover = now;
+    console.warn('AI camera recovery:', reason);
+    state.frozenCount = 0;
+    state.stallCount = 0;
+    var video = $('ai-video');
+    var track = state.stream && state.stream.getVideoTracks()[0];
+    setStage('Camera stream stalled — reconnecting…');
+    if (track && track.readyState === 'live') {
+      // Re-attaching the same stream resets a decoder that stopped producing
+      // frames, without dropping the camera.
+      video.srcObject = null;
+      video.srcObject = state.stream;
+      state.lastVideoTime = -1;
+      video.play().catch(function () {});
+      setStage('Camera reconnected');
+      return;
+    }
+    var settings = (track && track.getSettings) ? (track.getSettings() || {}) : {};
+    var req = settings.deviceId ? requestCameraById(settings.deviceId) : requestCamera(state.facing, false);
+    req.then(function (s) {
+      stopStream();
+      state.stream = s;
+      video.srcObject = s;
+      return video.play();
+    }).then(function () {
+      state.lastVideoTime = -1;
+      setStage('Camera reconnected');
+    }).catch(function (e) {
+      console.error('camera recovery failed:', e);
+      setStage('Camera lost — press Stop, then start again');
+    });
+  }
+
+  // Monitor the mean luma of the frame so a black/dead camera feed is called
+  // out instead of being reported as "no faces".
+  function checkBrightness(frame) {
+    var now = performance.now();
+    if (now - state.lastBrightness < 1500) return;
+    state.lastBrightness = now;
+    var c = state.brightCanvas || (state.brightCanvas = document.createElement('canvas'));
+    c.width = 64; c.height = 48;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(frame, 0, 0, 64, 48);
+    var d = ctx.getImageData(0, 0, 64, 48).data;
+    var sum = 0;
+    for (var i = 0; i < d.length; i += 4) {
+      sum += (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+    }
+    state.frameLuma = sum / (d.length / 4);
   }
 
   function drawOverlay(faces, fw, fh) {
@@ -317,7 +419,8 @@ window.SessionUI = (function () {
     faces.forEach(function (f) {
       var mx = state.facing === 'user' ? fw - (f.x + f.w) : f.x; // front camera preview is mirrored
       var x = mx * sx, y = f.y * sy, bw = f.w * sx, bh = f.h * sy;
-      ctx.strokeStyle = '#14b8a6';
+      // amber = detected but too small to embed reliably
+      ctx.strokeStyle = Math.min(f.w, f.h) >= AIModels.CFG.MIN_RECOGNIZE_SIDE ? '#14b8a6' : '#d97706';
       ctx.strokeRect(x, y, bw, bh);
     });
     // draw labels from live results (matched by nearest box)

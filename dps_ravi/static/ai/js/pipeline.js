@@ -3,7 +3,8 @@ window.AIPipeline = (function () {
 
   var sessions = { yunet: null, arcface: null, spoof: null };
   var tracker = null;
-  var gallery = [];        // [{id, name, vec: Float32Array}]
+  var lastTileFrame = -99;
+  var gallery = [];        // [{id, name, vec: centroid, vecs: [every enrolled vector]}]
   var results = {};        // studentId -> {tracks, bestCos}
   var registry = {};       // trackId -> {counted:false|studentId, votes:{}, spoofBad, spoofCounted, lastEmbed, lastSpoof}
   var stats = { active: 0, unknownActive: 0, spoofFlags: 0, spoofNow: 0, frames: 0 };
@@ -35,12 +36,17 @@ window.AIPipeline = (function () {
       (row.vectors || []).forEach(function (v) { byStudent[row.id].push(v); });
     });
     gallery = Object.keys(byStudent).map(function (id) {
-      var vecs = byStudent[id];
+      var vecs = byStudent[id].map(function (v) { return l2normalize(v); });
       var dim = vecs[0].length;
       var mean = new Float64Array(dim);
       vecs.forEach(function (v) { for (var i = 0; i < dim; i++) mean[i] += v[i]; });
       for (var i = 0; i < dim; i++) mean[i] /= vecs.length;
-      return { id: parseInt(id, 10), name: names[id] || ('Student ' + id), vec: l2normalize(mean) };
+      return {
+        id: parseInt(id, 10),
+        name: names[id] || ('Student ' + id),
+        vec: l2normalize(mean),
+        vecs: vecs
+      };
     });
   }
 
@@ -49,9 +55,11 @@ window.AIPipeline = (function () {
     ready = false;
     results = {};
     registry = {};
+    lastTileFrame = -99;
     stats = { active: 0, unknownActive: 0, spoofFlags: 0, spoofNow: 0, frames: 0 };
     tracker = new ByteTrack.BYTETracker({
       trackThresh: cfg.TRACK_THRESH,
+      detThresh: cfg.TRACK_DET_THRESH,
       matchThresh: cfg.MATCH_THRESH,
       trackBuffer: cfg.TRACK_BUFFER
     });
@@ -70,25 +78,61 @@ window.AIPipeline = (function () {
     if (!ready) return Promise.resolve(null);
     var cfg = AIModels.CFG;
     stats.frames++;
-    return YuNet.detect(sessions.yunet, frameCanvas, w, h).then(function (faces) {
+    // A whole-class shot downscaled once to 640px loses distant faces, so the
+    // full-frame pass is followed (when it finds only a few faces) by a 2x2
+    // overlapping tiled pass, throttled to every TILE_EVERY frames.
+    var tile = stats.frames - lastTileFrame >= cfg.TILE_EVERY;
+    if (tile) lastTileFrame = stats.frames;
+    return YuNet.detectMulti(sessions.yunet, frameCanvas, w, h, {
+      score: cfg.YUNET_SESSION_SCORE,
+      tile: tile,
+      minFaces: Math.min(cfg.TILE_MIN_FACES, gallery.length || cfg.TILE_MIN_FACES)
+    }).then(function (faces) {
       var dets = faces.map(function (f) { return { x: f.x, y: f.y, w: f.w, h: f.h, score: f.score, det: f }; });
-      var active = tracker.update(dets);
-      stats.active = active.length;
+      var fresh = tracker.update(dets);
+      var freshIds = {};
+      fresh.forEach(function (t) { freshIds[t.track_id] = t; });
+      // Show tracks matched this frame *and* tracks still recent, so one
+      // missed detection does not blank the list or the box overlay.
+      var visible = tracker.visible(cfg.TRACK_HOLD);
+      stats.active = visible.length;
       var unknownNow = 0;
       var spoofNow = 0;
       var live = [];
 
-      var work = active.map(function (track) {
-        var face = track.det;
-        if (!face) return Promise.resolve();
+      var work = visible.map(function (track) {
         var reg = registry[track.track_id];
         if (!reg) {
           reg = registry[track.track_id] = {
             counted: null, votes: {}, spoofBad: 0, spoofCounted: false,
-            lastEmbed: -99, lastSpoof: -99, bestCos: -1
+            lastEmbed: -99, lastSpoof: -99, bestCos: -1, lastBox: null
           };
         }
-        var sizeOk = Math.min(face.w, face.h) >= cfg.MIN_FACE_SIDE;
+        var face = track.det;
+        var isFresh = !!freshIds[track.track_id];
+
+        // Held track (detection missed this frame): redraw what we already
+        // know, run no inference on a stale box.
+        if (!isFresh) {
+          var box = reg.lastBox || (face ? { x: face.x, y: face.y, w: face.w, h: face.h } : null);
+          if (!box) return Promise.resolve();
+          var heldSid = null, heldVotes = 0;
+          Object.keys(reg.votes).forEach(function (sid) {
+            if (reg.votes[sid] > heldVotes) { heldVotes = reg.votes[sid]; heldSid = parseInt(sid, 10); }
+          });
+          var heldG = heldSid !== null ? gallery.find(function (x) { return x.id === heldSid; }) : null;
+          if (heldSid === null) unknownNow++;
+          live.push({
+            trackId: track.track_id, box: box, studentId: heldSid,
+            name: heldG ? heldG.name : null, cos: reg.bestCos, votes: heldVotes,
+            spoofP: reg.spoofP != null ? reg.spoofP : null,
+            sizeOk: Math.min(box.w, box.h) >= cfg.MIN_RECOGNIZE_SIDE, held: true
+          });
+          return Promise.resolve();
+        }
+        if (!face) return Promise.resolve();
+        reg.lastBox = { x: face.x, y: face.y, w: face.w, h: face.h };
+        var sizeOk = Math.min(face.w, face.h) >= cfg.MIN_RECOGNIZE_SIDE;
         var liveEntry = {
           trackId: track.track_id,
           box: { x: face.x, y: face.y, w: face.w, h: face.h },
@@ -121,7 +165,14 @@ window.AIPipeline = (function () {
           tasks.push(ArcFace.embed(sessions.arcface, aligned).then(function (emb) {
             var bestId = null, bestCos = -1;
             for (var g = 0; g < gallery.length; g++) {
-              var c = cosine(emb, gallery[g].vec);
+              // best-of every enrolled vector for this student: a single weak
+              // enrollment photo no longer drags the whole mean vector down
+              var gv = gallery[g].vecs || [gallery[g].vec];
+              var c = -1;
+              for (var k = 0; k < gv.length; k++) {
+                var ck = cosine(emb, gv[k]);
+                if (ck > c) c = ck;
+              }
               if (c > bestCos) { bestCos = c; bestId = gallery[g].id; }
             }
             reg.bestCos = Math.max(reg.bestCos, bestCos);
@@ -167,6 +218,7 @@ window.AIPipeline = (function () {
             active: stats.active,
             recognized: live.filter(function (l) { return l.studentId !== null; }).length,
             unknown: unknownNow,
+            tooSmall: live.filter(function (l) { return !l.sizeOk; }).length,
             spoofNow: spoofNow,
             spoofFlags: stats.spoofFlags
           }

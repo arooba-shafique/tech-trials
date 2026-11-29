@@ -313,11 +313,13 @@ window.ByteTrack = (function () {
     var pb = b.map(function (t) { return t.tlbr(); });
     var dupa = {}, dupb = {}, i, j;
     for (i = 0; i < a.length; i++) for (j = 0; j < b.length; j++) {
-      if (iou(pa[i], pb[j]) < 0.15) {
-        var timep = a[i].frame_id - a[i].start_frame;
-        var timeq = b[j].frame_id - b[j].start_frame;
-        if (timep > timeq) dupb[j] = 1; else dupa[i] = 1;
-      }
+      // Only near-identical boxes are duplicates (upstream ByteTrack skips
+      // pairs below 0.15 IoU). The comparison used to be inverted, so every
+      // distinct face removed its neighbours from the tracker each frame.
+      if (iou(pa[i], pb[j]) < 0.15) continue;
+      var timep = a[i].frame_id - a[i].start_frame;
+      var timeq = b[j].frame_id - b[j].start_frame;
+      if (timep > timeq) dupb[j] = 1; else dupa[i] = 1;
     }
     return [
       a.filter(function (_, idx) { return !dupa[idx]; }),
@@ -332,7 +334,10 @@ window.ByteTrack = (function () {
     this.matchThresh = opts.matchThresh != null ? opts.matchThresh : 0.8;
     this.bufferSize = opts.trackBuffer != null ? opts.trackBuffer : 30;
     this.maxTimeLost = this.bufferSize;
-    this.detThresh = this.trackThresh + 0.1;
+    // Detections at or above this score may start a new track. It used to be
+    // trackThresh + 0.1, which silently discarded every distinct face scoring
+    // 0.35-0.6 — exactly the range YuNet returns for students further back.
+    this.detThresh = opts.detThresh != null ? opts.detThresh : this.trackThresh + 0.1;
     this.tracked = [];
     this.lost = [];
     this.removed = [];
@@ -451,6 +456,23 @@ window.ByteTrack = (function () {
     var out = [];
     for (i = 0; i < this.tracked.length; i++) {
       if (this.tracked[i].is_activated && this.tracked[i].frame_id === fid) out.push(this.tracked[i]);
+    }
+    return out;
+  };
+
+  // Tracks still worth drawing: matched this frame, or seen within `hold`
+  // frames (including ones that went lost). The browser UI uses this so a
+  // single missed detection no longer blanks a student's row and box.
+  BYTETracker.prototype.visible = function (hold) {
+    if (hold == null) hold = 30;
+    var out = [], i, t;
+    for (i = 0; i < this.tracked.length; i++) {
+      t = this.tracked[i];
+      if (t.is_activated && this.frameId - t.frame_id <= hold) out.push(t);
+    }
+    for (i = 0; i < this.lost.length; i++) {
+      t = this.lost[i];
+      if (t.is_activated && this.frameId - t.frame_id <= hold) out.push(t);
     }
     return out;
   };

@@ -4,12 +4,20 @@ window.AIModels = (function () {
   var CFG = {
     MATCH_THRESHOLD: 0.50,
     SPOOF_REAL_THRESHOLD: 0.5,
-    MIN_FACE_SIDE: 90,
-    TRACK_MIN_VOTES: 2,
-    YUNET_SCORE: 0.5,
+    MIN_FACE_SIDE: 90,          // enrollment quality gate
+    MIN_RECOGNIZE_SIDE: 48,     // live session: smallest face worth embedding
+    TRACK_MIN_VOTES: 2,        // a face is only counted after 2 matching frames
+    TRACK_HOLD: 10,            // frames a track stays on screen after a miss
+    YUNET_SCORE: 0.5,           // enrollment / photo detection
+    YUNET_SESSION_SCORE: 0.35,  // live session: distant faces score lower
+    // Tiled fallback: when the full-frame pass finds fewer faces than this,
+    // run a 2x2 overlapping tile pass (at most every TILE_EVERY frames).
+    TILE_MIN_FACES: 6,
+    TILE_EVERY: 2,
     YUNET_NMS: 0.3,
     YUNET_SIZE: 640,
-    TRACK_THRESH: 0.5,
+    TRACK_THRESH: 0.3,
+    TRACK_DET_THRESH: 0.3,      // allow a low-scoring distant face to start a track
     MATCH_THRESH: 0.8,
     TRACK_BUFFER: 30
   };
