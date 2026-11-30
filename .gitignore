@@ -22,3 +22,7 @@ env/
 # VS Code
 .vscode/
 
+
+# GPU face server: large downloaded model weights
+gpu_server/models/*.onnx
+gpu_server/models/*.pt

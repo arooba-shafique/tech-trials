@@ -1,0 +1,19 @@
+# GPU face server (Python 3.11). Install torch FIRST from the CUDA 12.6 index:
+#   venv\Scripts\python.exe -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
+# then:
+#   venv\Scripts\python.exe -m pip install -r requirements.txt
+#
+# onnxruntime-gpu 1.23.2 is pinned on purpose: it is built for CUDA 12 and uses the CUDA/cuDNN DLLs
+# that ship inside the torch cu126 wheel. Newer onnxruntime-gpu releases need CUDA 13.
+onnxruntime-gpu==1.23.2
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+python-multipart==0.0.34
+opencv-python-headless==5.1.0.95
+numpy==2.4.6
+ensemble-boxes==1.0.11
+ultralytics==8.4.223
+# only needed once, by setup_models.py, to make the FP16 model copies
+onnx==1.23.2
+onnxconverter-common==1.16.0

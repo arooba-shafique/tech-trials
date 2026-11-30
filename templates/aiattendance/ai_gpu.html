@@ -1,0 +1,227 @@
+{% extends 'aiattendance/base_ai.html' %}
+{% load static %}
+
+{% block title %}GPU AI Attendance{% endblock %}
+{% block topbar_page %}GPU (RTX){% endblock %}
+
+{% block extra_css %}
+<style>
+  .g-grid{display:grid;grid-template-columns:1.2fr 1fr 170px auto;gap:14px;align-items:end}
+  .g-label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.6px;color:var(--t3);text-transform:uppercase;margin-bottom:6px}
+  .g-grid .form-select,.g-grid .form-input{width:100%}
+  .g-status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--t2);margin-top:14px;flex-wrap:wrap}
+  .g-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;display:inline-block}
+  .g-tabs{display:flex;gap:6px}
+  .g-tab{padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid var(--rim2);background:var(--panel2);color:var(--t2)}
+  .g-tab.on{background:#0f2744;color:#fff;border-color:#0f2744}
+  .g-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:var(--t2);user-select:none}
+  .g-switch input{display:none}
+  .g-switch-track{position:relative;width:42px;height:22px;border-radius:22px;background:#cbd5e1;transition:background .2s}
+  .g-switch-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
+  .g-switch input:checked + .g-switch-track{background:#16a34a}
+  .g-switch input:checked + .g-switch-track .g-switch-knob{left:23px}
+  .g-switch b{color:#e11d48}
+  .g-switch input:checked ~ .g-switch-text b{color:#16a34a}
+  .g-opts{display:inline-flex;border:1px solid var(--rim2);border-radius:10px;overflow:hidden}
+  .g-opt{padding:9px 18px;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--t2);background:var(--panel)}
+  .g-opt.on{background:#0f2744;color:#fff}
+  table.g-tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .g-tbl th{text-align:left;font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--t3);padding:9px 10px;border-bottom:1px solid var(--rim)}
+  .g-tbl td{padding:9px 10px;border-bottom:1px solid var(--rim);vertical-align:middle}
+  .g-av{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--rim);background:var(--panel2)}
+  .g-thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .g-thumb{position:relative;width:120px;height:84px;border-radius:9px;overflow:hidden;border:1px solid var(--rim2)}
+  .g-thumb img{width:100%;height:100%;object-fit:cover}
+  .g-thumb button{position:absolute;top:4px;right:4px;border:none;border-radius:50%;width:20px;height:20px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;font-size:11px}
+  .g-cam{display:none;margin-top:14px;gap:12px;align-items:flex-start;flex-wrap:wrap}
+  .g-cam video{width:420px;max-width:100%;border-radius:10px;background:#000}
+  .g-result{margin-top:16px}
+  .g-result canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--rim)}
+  .g-stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+  .g-stat{padding:8px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--rim);font-size:12px;color:var(--t2)}
+  .g-stat b{display:block;font-size:18px;color:var(--t1);font-family:'Sora',sans-serif}
+  .g-seg{display:inline-flex;border:1px solid var(--rim2);border-radius:8px;overflow:hidden}
+  .g-seg label{padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;color:var(--t2)}
+  .g-seg input{display:none}
+  .g-seg input:checked+span{color:#fff}
+  .g-seg label:has(input[value=present]:checked){background:#16a34a;color:#fff}
+  .g-seg label:has(input[value=absent]:checked){background:#e11d48;color:#fff}
+  .g-seg label:has(input[value=leave]:checked){background:#d97706;color:#fff}
+  @media (max-width:900px){.g-grid{grid-template-columns:1fr 1fr}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-hero fade-up">
+  <div class="page-hero-title">GPU <span>AI Attendance</span></div>
+  <div class="page-hero-sub">Runs on the local GPU server: YOLOv12-L + SCRFD-10G ensemble with tiling for whole-class photos,
+    ArcFace R100 (Glint360K) recognition. Upload or capture several class photos at once, review, then save.</div>
+</div>
+
+<div class="card fade-up" style="margin-bottom:20px">
+  <div class="card-body">
+    <div class="g-grid">
+      <div>
+        <label class="g-label">Class</label>
+        <select id="g-class" class="form-select">
+          <option value="">— Choose class —</option>
+          {% for c in assigned_classes %}
+          <option value="{{ c.id }}">{{ c }} ({{ c.total_students }} students, {{ c.gpu_enrolled }} GPU-enrolled)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="g-label">Subject</label>
+        <select id="g-subject" class="form-select" disabled><option value="">— Select class first —</option></select>
+      </div>
+      <div>
+        <label class="g-label">Date</label>
+        <input type="date" id="g-date" class="form-input" value="{{ today|date:'Y-m-d' }}">
+      </div>
+      <div class="g-tabs">
+        <div class="g-tab on" data-tab="attend">📸 Attendance</div>
+        <div class="g-tab" data-tab="enroll">👤 Enrollment</div>
+      </div>
+    </div>
+    <div class="g-status"><span class="g-dot" id="g-dot"></span><span id="g-server">Checking GPU server…</span></div>
+  </div>
+</div>
+
+<!-- ───────── Enrollment ───────── -->
+<div class="card fade-up" id="g-enroll-card" style="display:none;margin-bottom:20px">
+  <div class="card-head">
+    <div class="card-title">👤 GPU face enrollment</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-gold btn-sm" id="g-enroll-all">⚡ Enroll all from profile photos</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <p style="font-size:12.5px;color:var(--t2);margin-bottom:12px">Best accuracy: 3–5 clear photos per student (front, slight left/right, with/without glasses). Camera capture uses this browser's webcam.</p>
+    <div class="table-wrap"><table class="g-tbl">
+      <thead><tr><th></th><th>Roll</th><th>Student</th><th>GPU vectors</th><th>Enroll</th><th></th></tr></thead>
+      <tbody id="g-roster"><tr><td colspan="6" style="color:var(--t3)">Choose a class.</td></tr></tbody>
+    </table></div>
+    <div class="g-cam" id="g-enroll-cam">
+      <video id="g-enroll-video" autoplay playsinline muted></video>
+      <div>
+        <div style="font-weight:700;margin-bottom:8px" id="g-enroll-who"></div>
+        <button class="btn btn-solid-gold btn-sm" id="g-enroll-snap">📸 Capture</button>
+        <button class="btn btn-blue btn-sm" id="g-enroll-save" disabled>💾 Enroll <span id="g-enroll-n">0</span> shots</button>
+        <button class="btn btn-ghost btn-sm" id="g-enroll-close">Close</button>
+        <div class="g-thumbs" id="g-enroll-thumbs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="g-enroll-file" accept="image/*" multiple style="display:none">
+
+<!-- ───────── Attendance ───────── -->
+<div class="card fade-up" id="g-attend-card" style="margin-bottom:20px">
+  <div class="card-head">
+    <div class="g-opts">
+      <div class="g-opt on" data-opt="live">🔴 Live camera</div>
+      <div class="g-opt" data-opt="snap">📸 Snap / Photo</div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label style="font-size:12px;color:var(--t2);font-weight:700"><input type="checkbox" id="g-live-auto" checked> Auto-mark present (saves instantly)</label>
+      <label class="g-switch" title="Blocks faces shown on a phone, screen or printed photo">
+        <input type="checkbox" id="g-spoof" checked>
+        <span class="g-switch-track"><span class="g-switch-knob"></span></span>
+        <span class="g-switch-text">Anti-spoof <b id="g-spoof-state">ON</b></span>
+      </label>
+      <label style="font-size:12px;color:var(--t2)">Match threshold <input type="number" id="g-thr" value="0.36" min="0.15" max="0.9" step="0.01" class="form-input" style="width:72px;padding:5px 8px"></label>
+    </div>
+  </div>
+  <div class="card-body">
+    <!-- ───── Option 1: Live camera ───── -->
+    <div id="g-panel-live">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+        <button class="btn btn-solid-gold btn-lg" id="g-live-start" style="background:#e11d48;border-color:#e11d48">🔴 Start live attendance</button>
+        <button class="btn btn-ghost btn-lg" id="g-live-stop" style="display:none">■ Stop &amp; review</button>
+        <select id="g-live-engine" class="form-select" style="padding:6px 8px;font-size:12px;font-weight:700" title="Can be changed while live is running">
+          <option value="gpu">🚀 Engine: GPU (RTX) — new</option>
+          <option value="browser">💻 Engine: Browser (previous setup)</option>
+        </select>
+        <select id="g-live-quality" class="form-select" style="padding:6px 8px;font-size:12px">
+          <option value="fast">Fast (smooth tracking)</option>
+          <option value="accurate">Accurate (tiling, far faces)</option>
+        </select>
+        <label style="font-size:12px;color:var(--t2)">Present after <input type="number" id="g-live-votes" value="2" min="1" max="10" class="form-input" style="width:56px;padding:5px 8px"> frames</label>
+        <span id="g-live-info" style="font-size:12.5px;color:var(--t2);margin-left:auto"></span>
+      </div>
+      <div id="g-live" style="display:none;gap:16px;align-items:flex-start;flex-wrap:wrap">
+        <div style="position:relative;flex:1 1 560px;max-width:900px">
+          <video id="g-live-video" autoplay playsinline muted style="width:100%;border-radius:10px;background:#000;display:block"></video>
+          <canvas id="g-live-overlay" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>
+        </div>
+        <div style="flex:0 0 260px">
+          <div class="g-stats" style="margin-top:0">
+            <div class="g-stat"><b id="g-live-present">0</b>present</div>
+            <div class="g-stat"><b id="g-live-inframe">0</b>faces in frame</div>
+            <div class="g-stat"><b id="g-live-fps">–</b>frames/sec</div>
+          </div>
+          <div style="font-size:11px;font-weight:700;color:var(--t3);letter-spacing:.5px;margin:6px 0">RECOGNIZED</div>
+          <div id="g-live-list" style="max-height:380px;overflow:auto;font-size:13px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───── Option 2: Snap / Photo ───── -->
+    <div id="g-panel-snap" style="display:none">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-solid-gold btn-lg" id="g-cam-btn">🎥 Open camera</button>
+        <label class="btn btn-gold btn-lg"><input type="file" id="g-files" accept="image/*" multiple style="display:none">🖼️ Upload photos</label>
+        <select id="g-mode" class="form-select" style="padding:6px 8px;font-size:12px" title="Max runs both detectors on every tile">
+          <option value="balanced">Balanced</option>
+          <option value="max">Max accuracy</option>
+        </select>
+        <label style="font-size:12px;color:var(--t2)"><input type="checkbox" id="g-tiles" checked> Tiling (small/far faces)</label>
+        <button class="btn btn-ghost btn-sm" id="g-run" disabled style="margin-left:auto" title="Run again on every photo, e.g. after changing the threshold">↻ Re-run all photos</button>
+        <button class="btn btn-ghost btn-sm" id="g-clear">🗑 Clear photos</button>
+      </div>
+      <p style="font-size:12px;color:var(--t3);margin-top:8px">Each snap or uploaded photo is recognized right away and the students in it are marked present. Snap the class from different sides — results add up.</p>
+      <div class="g-cam" id="g-cam">
+        <video id="g-video" autoplay playsinline muted></video>
+        <div>
+          <button class="btn btn-solid-gold btn-lg" id="g-snap">📸 Snap &amp; mark</button>
+          <button class="btn btn-ghost btn-sm" id="g-cam-close" style="margin-top:8px">Close camera</button>
+        </div>
+      </div>
+      <div class="g-thumbs" id="g-thumbs"></div>
+      <div id="g-progress" style="display:none;margin-top:14px;font-size:13px;color:var(--t2)">⏳ Recognizing on GPU…</div>
+      <div id="g-results"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card fade-up" id="g-review" style="display:none">
+  <div class="card-head">
+    <div class="card-title">✅ Review &amp; verify — then save</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ghost btn-xs" id="g-all-p">✓ All present</button>
+      <button class="btn btn-ghost btn-xs" id="g-all-a">✗ All absent</button>
+    </div>
+  </div>
+  <div class="card-body"><div class="table-wrap"><table class="g-tbl">
+    <thead><tr><th>Roll</th><th>Student</th><th>AI result</th><th>Status</th></tr></thead>
+    <tbody id="g-review-body"></tbody>
+  </table></div></div>
+  <div class="card-body" style="display:flex;gap:14px;align-items:center;border-top:1px solid var(--rim);background:var(--panel2)">
+    <span id="g-review-sum" style="font-size:12.5px;color:var(--t2)"></span>
+    <button class="btn btn-solid-gold btn-lg" id="g-save" style="margin-left:auto">💾 Save attendance</button>
+  </div>
+</div>
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+{% endblock %}
+
+{% block extra_js %}
+<!-- previous in-browser pipeline, used when the "Browser (previous setup)" engine is chosen -->
+<script src="{% static 'ai/js/ort.wasm.min.js' %}"></script>
+<script src="{% static 'ai/js/yunet.js' %}"></script>
+<script src="{% static 'ai/js/arcface.js' %}"></script>
+<script src="{% static 'ai/js/minifasnet.js' %}"></script>
+<script src="{% static 'ai/js/bytetrack.js' %}"></script>
+<script src="{% static 'ai/js/models.js' %}"></script>
+<script src="{% static 'ai/js/pipeline.js' %}"></script>
+<script src="{% static 'ai/js/gpu_attendance.js' %}"></script>
+{% endblock %}

@@ -47,7 +47,7 @@ def parse_iso_date(value):
 
 
 def save_attendance_statuses(*, teacher, cls, subject, date, statuses, source,
-                             results=None, recognized=0, unrecognized=0, spoof_blocked=0):
+                             results=None, recognized=0, unrecognized=0, spoof_blocked=0, log_session=True):
     """Upsert Attendance rows (same semantics as the manual mark flow) and log an AISession.
 
     `statuses` must be {student_pk: 'present'|'absent'|'leave'} for students of `cls`.
@@ -70,6 +70,8 @@ def save_attendance_statuses(*, teacher, cls, subject, date, statuses, source,
         )
         saved += 1
 
+    if not log_session:  # live mode saves students one by one; the session is logged once at the end
+        return saved
     AISession.objects.create(
         teacher=teacher,
         school=getattr(teacher, 'school', None),
@@ -84,10 +86,13 @@ def save_attendance_statuses(*, teacher, cls, subject, date, statuses, source,
     return saved
 
 
-def trim_embeddings(student_id):
-    """Keep only the newest MAX_EMBEDDINGS_PER_STUDENT embeddings. Returns total kept."""
+def trim_embeddings(student_id, model_version=None):
+    """Keep only the newest MAX_EMBEDDINGS_PER_STUDENT embeddings (per model version). Returns total kept."""
+    qs = FaceEmbedding.objects.filter(student_id=student_id)
+    if model_version:
+        qs = qs.filter(model_version=model_version)
     ids = list(
-        FaceEmbedding.objects.filter(student_id=student_id)
+        qs
         .order_by('-created_at')
         .values_list('id', flat=True)
     )

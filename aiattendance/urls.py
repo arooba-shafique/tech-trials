@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import gpu_views, views
 
 urlpatterns = [
     # Pages
@@ -14,4 +14,12 @@ urlpatterns = [
     path('api/ai/enroll/', views.api_enroll, name='ai_api_enroll'),
     path('api/ai/enroll/<int:student_id>/delete/', views.api_enroll_delete, name='ai_api_enroll_delete'),
     path('api/ai/attendance/save/', views.api_attendance_save, name='ai_api_attendance_save'),
+
+    # GPU server (YOLO + SCRFD ensemble, ArcFace R100)
+    path('teacher/ai-attendance/gpu/', gpu_views.ai_gpu_page, name='ai_attendance_gpu'),
+    path('api/ai/gpu/health/', gpu_views.api_gpu_health, name='ai_api_gpu_health'),
+    path('api/ai/gpu/class/<int:class_id>/', gpu_views.api_gpu_roster, name='ai_api_gpu_roster'),
+    path('api/ai/gpu/enroll/', gpu_views.api_gpu_enroll, name='ai_api_gpu_enroll'),
+    path('api/ai/gpu/enroll/<int:student_id>/delete/', gpu_views.api_gpu_enroll_delete, name='ai_api_gpu_enroll_delete'),
+    path('api/ai/gpu/recognize/', gpu_views.api_gpu_recognize, name='ai_api_gpu_recognize'),
 ]

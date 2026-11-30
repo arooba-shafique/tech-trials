@@ -22,6 +22,8 @@ CSRF_TRUSTED_ORIGINS = [
 custom_domain = os.environ.get('CUSTOM_DOMAIN')
 if custom_domain:
     CSRF_TRUSTED_ORIGINS.append(f'https://{custom_domain}')
+# Extra trusted origins for local testing through a tunnel, e.g. CSRF_EXTRA_ORIGINS=https://*.trycloudflare.com
+CSRF_TRUSTED_ORIGINS += [o.strip() for o in os.environ.get('CSRF_EXTRA_ORIGINS', '').split(',') if o.strip()]
 
 # Salary config posts ~9 fields per employee (110+ staff = 1000+ fields, Django's default limit)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
@@ -149,3 +151,14 @@ if VERCEL:
     SECRET_KEY = os.environ.get('SECRET_KEY', SECRET_KEY)
     DEBUG = False
     ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '*').split(',')
+
+
+# Local GPU face server (gpu_server/) used by the GPU AI attendance page
+AI_GPU_SERVER_URL = os.environ.get('AI_GPU_SERVER_URL', 'http://127.0.0.1:8001')
+
+LOGGING = globals().get('LOGGING') or {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'aiattendance.gpu': {'handlers': ['console'], 'level': 'INFO'}},
+}

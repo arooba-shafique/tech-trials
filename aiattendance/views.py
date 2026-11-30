@@ -22,6 +22,14 @@ from .services import (
     trim_embeddings,
 )
 
+GPU_MODEL_VERSIONS = ('glintr100-gpu-v1',)
+
+
+def _browser_embeddings():
+    """Embeddings made by the in-browser model (GPU-server vectors live in a different space)."""
+    return FaceEmbedding.objects.exclude(model_version__in=GPU_MODEL_VERSIONS)
+
+
 # ─────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────
@@ -88,7 +96,7 @@ def _class_list_with_counts(teacher):
         students = StudentProfile.objects.filter(student_class=cls)
         cls.total_students = students.count()
         cls.enrolled_students = (
-            FaceEmbedding.objects.filter(student__in=students)
+            _browser_embeddings().filter(student__in=students)
             .values('student_id').distinct().count()
         )
     return classes
@@ -145,7 +153,7 @@ def api_class_roster(request, class_id):
 
     students = StudentProfile.objects.filter(student_class=cls).order_by('roll_number', 'full_name')
     enrolled = dict(
-        FaceEmbedding.objects.filter(student__in=students)
+        _browser_embeddings().filter(student__in=students)
         .values('student_id')
         .annotate(n=Count('id'))
         .values_list('student_id', 'n')
@@ -182,7 +190,7 @@ def api_class_embeddings(request, class_id):
 
     students = StudentProfile.objects.filter(student_class=cls)
     rows = (
-        FaceEmbedding.objects.filter(student__in=students)
+        _browser_embeddings().filter(student__in=students)
         .order_by('student_id', '-created_at')
         .values('student_id', 'embedding', 'model_version')
     )
@@ -283,7 +291,7 @@ def api_enroll(request):
         )
         created += 1
 
-    total = trim_embeddings(student.id)
+    total = trim_embeddings(student.id, model_version)
     return JsonResponse({'ok': True, 'student_id': student.id, 'created': created, 'total': total})
 
 
@@ -370,6 +378,7 @@ def api_attendance_save(request):
         recognized=recognized,
         unrecognized=unrecognized,
         spoof_blocked=spoof_blocked,
+        log_session=not meta.get('partial'),
     )
 
     return JsonResponse({'ok': True, 'saved': saved})
