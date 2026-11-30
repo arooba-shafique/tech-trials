@@ -3,25 +3,35 @@
 Run:  venv\\Scripts\\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001
 Django calls it server-side (AI_GPU_SERVER_URL); the browser never talks to it directly.
 """
+import asyncio
 import base64
+import json
+import struct
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, HTTPException
-from fastapi.concurrency import run_in_threadpool
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
 from face_engine import FaceEngine
 
 app = FastAPI(title="tech-trials GPU face service")
 engine: FaceEngine | None = None
+# All engine calls run on this one thread (the engine serialises GPU work anyway). CUDA/cuDNN set up per-thread
+# state on a thread's first GPU call, so a fixed, pre-warmed thread avoids slow first frames on random threads.
+_GPU_THREAD = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gpu")
+
+
+async def on_gpu(fn, *args):
+    return await asyncio.get_running_loop().run_in_executor(_GPU_THREAD, fn, *args)
 
 
 @app.on_event("startup")
 def _load():
     global engine
-    engine = FaceEngine()
+    engine = _GPU_THREAD.submit(FaceEngine).result()  # models load and warm up on the GPU thread
     print("GPU face engine ready:", engine.info(), flush=True)
 
 
@@ -117,6 +127,15 @@ def health():
     return {"ok": True, **engine.info()}
 
 
+def _cache_gallery(gallery_id, gallery):
+    prepared = _prepare(gallery)
+    if gallery_id:
+        if len(_GALLERIES) > 50:
+            _GALLERIES.clear()
+        _GALLERIES[gallery_id] = prepared
+    return prepared
+
+
 @app.post("/analyze")
 async def analyze(req: AnalyzeRequest):
     """Batch: detect + embed every face in every image."""
@@ -125,11 +144,7 @@ async def analyze(req: AnalyzeRequest):
     t = time.time()
     prepared = None
     if req.gallery is not None:
-        prepared = _prepare(req.gallery)
-        if req.gallery_id:
-            if len(_GALLERIES) > 50:
-                _GALLERIES.clear()
-            _GALLERIES[req.gallery_id] = prepared
+        prepared = _cache_gallery(req.gallery_id, req.gallery)
     elif req.gallery_id:
         if req.gallery_id not in _GALLERIES:
             raise HTTPException(409, "gallery_unknown")
@@ -138,7 +153,7 @@ async def analyze(req: AnalyzeRequest):
     o = req.options
     results = []
     for img in imgs:
-        results.append(await run_in_threadpool(engine.analyze, img, o.tiles, o.yolo, o.scrfd, o.embed, o.spoof,
+        results.append(await on_gpu(engine.analyze, img, o.tiles, o.yolo, o.scrfd, o.embed, o.spoof,
                                                 o.mode if o.mode in ("balanced", "max", "live") else "balanced"))
     if prepared is not None:
         _match(results, prepared, req.threshold, req.review_threshold)
@@ -156,7 +171,7 @@ async def embed(req: EmbedRequest):
     out = []
     for b in req.images:
         img = _decode(b)
-        res = await run_in_threadpool(engine.analyze, img, False, True, True, True, False)
+        res = await on_gpu(engine.analyze, img, False, True, True, True, False)
         faces = [f for f in res["faces"] if f.get("embedding")]
         if not faces:
             out.append({"ok": False, "error": "No face found"})
@@ -170,3 +185,108 @@ async def embed(req: EmbedRequest):
         out.append({"ok": True, "embedding": best["embedding"], "score": best["score"], "size": best["size"],
                     "blur": best["blur"], "box": best["box"], "faces": len(faces), "warning": warn})
     return {"ok": True, "model_version": engine.info()["model_version"], "results": out}
+
+
+# ───────────────────────────── live video over WebSocket ─────────────────────────────
+# One socket per live session. Control messages are JSON text; each frame is one binary message:
+#   4-byte big-endian sequence number + JPEG bytes   (no base64, no HTTP request per frame)
+# Replies are JSON text: {"type":"result","seq":n,"result":{...},"gpu_ms":..} or {"type":"error","seq":n,..}.
+# Up to LIVE_PARALLEL frames of one socket are processed at once; results can arrive out of order (seq says which).
+LIVE_PARALLEL = 2
+LIVE_MAX_FRAME = 8 * 1024 * 1024
+
+
+def _live_frame(jpeg, opts):
+    img = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise ValueError("Could not decode frame")
+    return engine.analyze(img, opts["tiles"], True, True, True, opts["spoof"], opts["mode"])
+
+
+@app.websocket("/ws/live")
+async def ws_live(ws: WebSocket):
+    await ws.accept()
+    send_lock = asyncio.Lock()
+    slots = asyncio.Semaphore(LIVE_PARALLEL)
+    tasks: set[asyncio.Task] = set()
+    cfg = {"prepared": None, "opts": None, "thr": 0.36, "review": 0.28}
+
+    async def send(obj):
+        async with send_lock:
+            await ws.send_text(json.dumps(obj, separators=(",", ":")))
+
+    async def process(seq, jpeg, prepared, opts, thr, review):
+        t = time.time()
+        try:
+            res = await on_gpu(_live_frame, jpeg, opts)
+            _match([res], prepared, thr, review)
+            for f in res["faces"]:
+                f.pop("embedding", None)
+            await send({"type": "result", "seq": seq, "result": res, "gpu_ms": round((time.time() - t) * 1000, 1)})
+        except WebSocketDisconnect:
+            pass
+        except Exception as exc:  # one bad frame must not end the session
+            try:
+                await send({"type": "error", "seq": seq, "error": str(exc)})
+            except Exception:
+                pass
+        finally:
+            slots.release()
+
+    try:
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
+            data = msg.get("bytes")
+            if data is not None:
+                if len(data) < 5 or len(data) > LIVE_MAX_FRAME:
+                    await send({"type": "error", "seq": None, "error": "bad frame size"})
+                    continue
+                seq = struct.unpack(">I", data[:4])[0]
+                if cfg["opts"] is None or cfg["prepared"] is None:
+                    await send({"type": "error", "seq": seq, "error": "not configured"})
+                    continue
+                await slots.acquire()  # backpressure: never more than LIVE_PARALLEL frames on the GPU per socket
+                task = asyncio.create_task(process(seq, data[4:], cfg["prepared"], cfg["opts"], cfg["thr"], cfg["review"]))
+                tasks.add(task)
+                task.add_done_callback(tasks.discard)
+                continue
+            try:
+                m = json.loads(msg.get("text") or "{}")
+            except ValueError:
+                await send({"type": "error", "seq": None, "error": "bad json"})
+                continue
+            kind = m.get("type")
+            if kind == "ping":
+                await send({"type": "pong", "t": m.get("t")})
+                continue
+            if kind == "gallery":
+                prepared = _cache_gallery(m.get("gallery_id"), m.get("gallery") or {})
+                if prepared is None:
+                    await send({"type": "error", "seq": None, "error": "gallery is empty"})
+                    continue
+                cfg["prepared"] = prepared
+                await send({"type": "configured", "gallery_id": m.get("gallery_id")})
+                continue
+            if kind == "config":
+                o = m.get("options") or {}
+                mode = o.get("mode")
+                cfg["opts"] = {"tiles": bool(o.get("tiles", False)), "spoof": bool(o.get("spoof", True)),
+                               "mode": mode if mode in ("balanced", "max", "live") else "live"}
+                cfg["thr"] = float(m.get("threshold", 0.36))
+                cfg["review"] = float(m.get("review_threshold", cfg["thr"] - 0.08))
+                gid = m.get("gallery_id")
+                if gid in _GALLERIES:
+                    cfg["prepared"] = _GALLERIES[gid]
+                    await send({"type": "configured", "gallery_id": gid})
+                else:
+                    cfg["prepared"] = None
+                    await send({"type": "need_gallery", "gallery_id": gid})
+                continue
+            await send({"type": "error", "seq": None, "error": f"unknown message type {kind!r}"})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        for task in list(tasks):
+            task.cancel()

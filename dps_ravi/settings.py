@@ -42,6 +42,13 @@ INSTALLED_APPS = [
     'aiattendance',
 ]
 
+# Live GPU attendance uses a WebSocket (Django Channels). Daphne first makes `manage.py runserver` serve
+# HTTP + WebSocket. Both are optional: without them the page falls back to HTTP frames.
+import importlib.util as _ilu
+if _ilu.find_spec('channels') and _ilu.find_spec('daphne'):
+    INSTALLED_APPS = ['daphne'] + INSTALLED_APPS + ['channels']
+ASGI_APPLICATION = 'dps_ravi.asgi.application'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -155,6 +162,8 @@ if VERCEL:
 
 # Local GPU face server (gpu_server/) used by the GPU AI attendance page
 AI_GPU_SERVER_URL = os.environ.get('AI_GPU_SERVER_URL', 'http://127.0.0.1:8001')
+# WebSocket of the GPU server for live frames; empty = derived from AI_GPU_SERVER_URL (ws://.../ws/live)
+AI_GPU_WS_URL = os.environ.get('AI_GPU_WS_URL', '')
 
 LOGGING = globals().get('LOGGING') or {
     'version': 1,

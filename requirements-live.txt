@@ -1,0 +1,7 @@
+# Live GPU attendance over WebSocket (local PC only; not needed on Vercel / PythonAnywhere).
+# Install into the same venv as Django:  venv\Scripts\python.exe -m pip install -r requirements-live.txt
+# With these installed, `manage.py runserver` runs on Daphne and serves /ws/ai/gpu/live/.
+# Without them the live page automatically falls back to HTTP frames.
+channels==4.3.2
+daphne==4.2.3
+websockets==17.4

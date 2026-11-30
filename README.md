@@ -38,6 +38,8 @@ Everything that existed before (dashboards, academics, HR/payroll, activity log,
 | **GPU AI Attendance page** | Teacher → Attendance → **GPU AI Attendance** (`/teacher/ai-attendance/gpu/`). |
 | **Option 1 — Live camera** | Continuous camera: every face in the frame (15–20+ students) is recognized and **marked Present automatically** after it is seen in N frames. Boxes follow faces in real time with an animated dot-mesh face scan. |
 | **Option 2 — Snap / Photo** | Snap a frame or upload class photos (up to 12); each one is recognized right away and the students in it are marked Present. Results from several snaps add up. |
+| **WebSocket live stream** | Live frames go to the PC over one WebSocket as binary JPEG (no upload request, no base64 per frame). Falls back to HTTP automatically if the socket is unavailable and switches back when it returns. Only logged-in teachers from the same site can connect. |
+| **Faster GPU engine** | One ONNX Runtime session per input shape and the anti-spoof models running in parallel with recognition: a live frame with anti-spoof ON went from ~300 ms to ~75 ms (1 face) and ~140 ms (28 faces). |
 | **Engine switch** | Live mode can use the **GPU (RTX) engine** or the **previous in-browser engine**, and can be switched while live is running. |
 | **Anti-spoof ON/OFF toggle** | Blocks faces shown on a phone, screen or printed photo (MiniFASNet ensemble + phone/screen detector). Enforced on the server. Students flagged as spoof in >20% of frames are never marked. |
 | **Review list** | The class list under the camera updates live; manual changes (e.g. Leave) are kept; **Save** also marks the absent students. |
@@ -144,7 +146,13 @@ git checkout updated
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install --upgrade pip
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
+# for GPU live attendance over WebSocket (local PC only):
+.\venv\Scripts\python.exe -m pip install -r requirements-live.txt
 ```
+
+`requirements-live.txt` adds Django Channels, Daphne and websockets. With them, `manage.py runserver` runs on Daphne
+(you will see `Starting ASGI/Daphne` in the console) and serves the live WebSocket. Without them everything still
+works and live frames use HTTP instead. Production (Vercel / PythonAnywhere) does not need them.
 
 ### 3. Database
 
@@ -249,6 +257,16 @@ Page: `/teacher/ai-attendance/gpu/` (also linked from the Teacher Dashboard → 
 
 How live tracking works with the GPU engine: a light YuNet detector runs in the browser on every frame to move the boxes in real time, while the GPU server does detection, recognition and anti-spoofing in the background and attaches names to the tracked faces.
 
+How frames reach the GPU: the page opens one WebSocket to Django (`/ws/ai/gpu/live/`), and Django keeps one WebSocket
+to the GPU server (`/ws/live`). Each frame is a single binary message (4-byte frame number + JPEG), passed through
+without re-encoding; two frames are in flight so the GPU never waits. The info line under the camera shows
+`GPU engine (WebSocket)`, or `(HTTP)` when it had to fall back (for example if Channels is not installed).
+Changing Quality, Anti-spoof or threshold while live applies on the next frame without reconnecting.
+
+```
+Browser ──wss /ws/ai/gpu/live/──► Django (login + class check, names, anti-spoof rule) ──ws /ws/live──► GPU server
+```
+
 ### Option 2 — 📸 Snap / Photo
 1. **Open camera** → **Snap & mark**, or **Upload photos** (up to 12).
 2. Each photo is recognized right away; recognized students are marked Present.
@@ -295,6 +313,7 @@ The link is public while the tunnel runs and changes every time. Stop the tunnel
 | `CUSTOM_DOMAIN` | — | Adds `https://<domain>` to CSRF trusted origins |
 | `CSRF_EXTRA_ORIGINS` | — | **New.** Extra trusted origins, e.g. `https://*.trycloudflare.com` |
 | `AI_GPU_SERVER_URL` | `http://127.0.0.1:8001` | **New.** Where Django finds the GPU face server |
+| `AI_GPU_WS_URL` | derived (`ws://127.0.0.1:8001/ws/live`) | **New.** GPU server WebSocket for live frames |
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | — | Password-reset email |
 
 ### GPU server (`gpu_server/face_engine.py`)
@@ -343,7 +362,10 @@ YuNet is also used by the GPU page as the real-time box tracker in the browser.
 | 4K class photo, 40 faces of 20–200 px, balanced mode | 40/40 found, 0 false detections, ~1.05 s |
 | Same photo, max mode | 40/40, ~1.6 s |
 | Same photo without tiling | 31/40 (tiny faces missed) |
-| Live frame, 28 faces, fast mode (FP16) | ~110 ms GPU per frame |
+| Live frame, 1 face, anti-spoof ON | ~75 ms GPU (was ~300 ms before per-shape sessions) |
+| Live frame, 28 faces, anti-spoof ON / OFF | ~140 ms / ~120 ms GPU |
+| Live throughput on the PC, 1 face: WebSocket vs HTTP | ~13 vs ~10.6 frames/s |
+| Live through the Cloudflare tunnel, 1 face: WebSocket vs HTTP | ~2.5 vs ~1.5 frames/s (network-bound) |
 | Same person: close portrait vs distant full-body photo | cosine 0.53 (threshold 0.36) |
 | Real selfie / far photo (anti-spoof) | real score 0.77 / 0.84 → marked |
 | Phone replay / printed card (simulated) | real score ≤ 0.02 → blocked |
@@ -361,16 +383,20 @@ tech-trials/
 ├── aiattendance/         # AI attendance
 │   ├── views.py          #   browser-engine pages + APIs (existing)
 │   ├── gpu_views.py      #   NEW: GPU page, enrollment, recognition proxy, anti-spoof enforcement
+│   ├── consumers.py      #   NEW: live WebSocket (browser ⇄ Django ⇄ GPU server)
+│   ├── routing.py        #   NEW: WebSocket URL
 │   ├── services.py       #   attendance saving, embedding helpers
 │   └── urls.py
 ├── activity/             # Activity audit logging
 ├── hr/                   # HR and payroll
 ├── dps_ravi/             # Project settings, URLs, static files
+│   ├── asgi.py           #   HTTP + WebSocket (when Channels is installed)
+│   ├── ws_security.py    #   NEW: same-origin check for WebSockets
 │   └── static/ai/
 │       ├── js/           #   browser models + NEW gpu_attendance.js (live, snap, tracker, HUD)
 │       └── models/       #   browser ONNX models (YuNet, MobileFaceNet, MiniFASNet V2)
 ├── gpu_server/           # NEW: local GPU face service
-│   ├── app.py            #   FastAPI: /health, /analyze, /embed
+│   ├── app.py            #   FastAPI: /health, /analyze, /embed, WebSocket /ws/live
 │   ├── face_engine.py    #   detectors, fusion, recognition, anti-spoof, phone detector
 │   ├── setup_models.py   #   downloads models + FP16 copies
 │   ├── requirements.txt
@@ -385,6 +411,7 @@ tech-trials/
 ├── create_dummy_data.py
 ├── manage.py
 ├── requirements.txt
+├── requirements-live.txt          # NEW: Channels + Daphne + websockets (live WebSocket, local only)
 └── vercel.json
 ```
 
@@ -401,8 +428,9 @@ tech-trials/
 | `/api/ai/gpu/enroll/<student_id>/delete/` | POST | Remove a student's GPU enrollments |
 | `/api/ai/gpu/recognize/` | POST | Recognize faces in 1–12 images (`class_id`, `images[]`, `mode`, `tiles`, `spoof`, `threshold`) |
 | `/api/ai/attendance/save/` | POST | Save statuses (existing; now accepts `meta.partial` for live auto-saves) |
+| `/ws/ai/gpu/live/` | WebSocket | Live frames: text `{"type":"config","class_id","mode","tiles","spoof","threshold"}`, then binary frames (4-byte big-endian seq + JPEG). Replies: `ready`, `result` (same shape as `/api/ai/gpu/recognize/` plus `seq`), `error` |
 
-GPU server (local only, called by Django): `GET /health`, `POST /analyze`, `POST /embed`.
+GPU server (local only, called by Django): `GET /health`, `POST /analyze`, `POST /embed`, WebSocket `/ws/live`.
 
 ---
 
@@ -418,6 +446,7 @@ GPU server (local only, called by Django): `GET /health`, `POST /analyze`, `POST
 | "No GPU face enrollments for this class" | Enroll students in the Enrollment tab first |
 | Two students get the same name | They share the same enrollment photo — clear one and re-enroll with the right photo |
 | Live is slow | Only one live session at a time; close other GPU-heavy apps; use `Fast` quality |
+| Info line says `GPU engine (HTTP)` | Install `requirements-live.txt` and restart Django; the console must say `Starting ASGI/Daphne` |
 | Phone/photo still marked | Make sure **Anti-spoof** is ON; keep the camera reasonably close so faces are ≥32 px |
 | `pip` fails with "from versions: none" | Slow PyPI — retry with `--timeout 120 --retries 8` |
 

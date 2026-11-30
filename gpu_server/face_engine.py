@@ -68,6 +68,52 @@ def _session(name):
     return ort.InferenceSession(path, sess_options=opts, providers=providers)
 
 
+class ShapeSessions:
+    """One ONNX Runtime session per input shape.
+
+    On the CUDA provider a session that sees a new input shape re-plans its kernels and memory, which costs
+    ~100 ms. Live mode alternates shapes on every frame (SCRFD at 640 and 1280, ArcFace/MiniFAS batch sizes),
+    so a single session paid that cost several times per frame. A session that only ever sees one shape
+    never does. Sessions are created on first use of a shape; warmup creates the ones live mode needs.
+    """
+
+    def __init__(self, filename):
+        self.filename = filename
+        self._first = _session(filename)
+        self._by_shape = {}
+        self._lock = threading.Lock()
+        inp = self._first.get_inputs()[0]
+        self.input_name = inp.name
+        self.dynamic = any(not isinstance(d, int) for d in inp.shape)
+
+    def get_inputs(self):
+        return self._first.get_inputs()
+
+    def get_outputs(self):
+        return self._first.get_outputs()
+
+    def get_providers(self):
+        return self._first.get_providers()
+
+    def get_provider_options(self):
+        return self._first.get_provider_options()
+
+    def _for(self, shape):
+        if not self.dynamic:
+            return self._first
+        sess = self._by_shape.get(shape)
+        if sess is None:
+            with self._lock:
+                sess = self._by_shape.get(shape)
+                if sess is None:
+                    sess = self._first if not self._by_shape else _session(self.filename)
+                    self._by_shape[shape] = sess
+        return sess
+
+    def run(self, output_names, feeds):
+        return self._for(tuple(feeds[self.input_name].shape)).run(output_names, feeds)
+
+
 def nms(boxes, scores, iou_thr=0.4):
     if len(boxes) == 0:
         return np.zeros((0,), dtype=np.int64)
@@ -111,7 +157,7 @@ class SCRFD:
     """InsightFace SCRFD (10G, with 5 keypoints)."""
 
     def __init__(self, filename):
-        self.sess = _session(filename)
+        self.sess = ShapeSessions(filename)
         inp = self.sess.get_inputs()[0]
         self.input_name = inp.name
         self.fixed = inp.shape[2] if isinstance(inp.shape[2], int) else None
@@ -242,7 +288,7 @@ class ArcFace:
     BUCKETS = (2, 8, 16, 32, 64)
 
     def __init__(self, filename):
-        self.sess = _session(filename)
+        self.sess = ShapeSessions(filename)
         inp = self.sess.get_inputs()[0]
         self.input_name = inp.name
         self.dynamic_batch = not isinstance(inp.shape[0], int)
@@ -276,17 +322,30 @@ class ArcFace:
 
 
 class MiniFAS:
+    BUCKETS = (1, 4, 8, 16, 32, 64)
+
     def __init__(self, filename, scale=2.7):
-        self.sess = _session(filename)
+        self.sess = ShapeSessions(filename)
         self.input_name = self.sess.get_inputs()[0].name
         self.scale = scale
 
     def p_real_batch(self, img, boxes):
-        """P(real) for many faces in one GPU call."""
+        """P(real) for many faces in one GPU call (batch padded to a fixed size, see ShapeSessions)."""
         if not boxes:
             return []
         blob = np.concatenate([self._crop(img, b) for b in boxes]).astype(np.float32)
-        logits = self.sess.run(None, {self.input_name: blob})[0]
+        if self.sess.dynamic:
+            out = []
+            for i in range(0, len(blob), 64):
+                chunk = blob[i:i + 64]
+                real = len(chunk)
+                bucket = next(b for b in self.BUCKETS if b >= real)
+                if bucket > real:
+                    chunk = np.concatenate([chunk, np.zeros((bucket - real,) + chunk.shape[1:], chunk.dtype)])
+                out.append(self.sess.run(None, {self.input_name: chunk})[0][:real])
+            logits = np.concatenate(out)
+        else:
+            logits = np.concatenate([self.sess.run(None, {self.input_name: blob[i:i + 1]})[0] for i in range(len(blob))])
         e = np.exp(logits - logits.max(axis=1, keepdims=True))
         return list(e[:, 1] / e.sum(axis=1))
 
@@ -364,6 +423,7 @@ class FaceEngine:
                 print("screen detector disabled:", exc, flush=True)
         self.lock = threading.Lock()
         self.pool = ThreadPoolExecutor(max_workers=2)  # YOLO and SCRFD run concurrently on the GPU
+        self.side = ThreadPoolExecutor(max_workers=2)  # phone detector + anti-spoof, overlapped with detection/ArcFace
         self.load_seconds = round(time.time() - t, 2)
         self._warmup()
 
@@ -392,9 +452,24 @@ class FaceEngine:
         for b in ArcFace.BUCKETS:
             self.arcface.embed([np.zeros((112, 112, 3), np.uint8)] * (b // 2))
         for m in self.spoof_models:
-            m.p_real(dummy, (500, 200, 700, 400))
+            for b in MiniFAS.BUCKETS:
+                m.p_real_batch(dummy, [(500, 200, 700, 400)] * b)
         if self.screens:
             self.screens.detect(dummy)
+        # CUDA sets up per-thread state on a thread's first GPU call (~0.4 s): do it now in the side-pool threads
+        face = [(500, 200, 700, 400)]
+        barrier = threading.Barrier(2)
+
+        def warm_side():
+            barrier.wait()  # both side threads busy at once -> each one gets warmed
+            for m in self.spoof_models:
+                for b in MiniFAS.BUCKETS:
+                    m.p_real_batch(dummy, face * b)
+            if self.screens:
+                self.screens.detect(dummy)
+
+        for f in [self.side.submit(warm_side) for _ in range(2)]:
+            f.result()
 
     # ── detection ──
     @staticmethod
@@ -547,6 +622,8 @@ class FaceEngine:
     def analyze(self, img, use_tiles=True, use_yolo=True, use_scrfd=True, embed=True, spoof=False, mode="balanced"):
         t0 = time.time()
         with self.lock:
+            # the phone/screen detector does not need the faces: it runs on the GPU while faces are detected
+            screens_job = self.side.submit(self.screens.detect, img) if (spoof and self.screens) else None
             faces = self.detect(img, use_tiles, use_yolo, use_scrfd, mode)
             t1 = time.time()
             crops = []
@@ -554,10 +631,17 @@ class FaceEngine:
                 crop = align(img, f["kps"]) if f["kps"] is not None else None
                 f["aligned"] = crop is not None
                 crops.append(crop if crop is not None else crop_align(img, f["box"]))
+            spoof_job = None
+            if spoof and self.spoof_models and faces:  # anti-spoof models run while ArcFace embeds
+                check = [f for f in faces if min(f["box"][2] - f["box"][0], f["box"][3] - f["box"][1]) >= SPOOF_MIN_FACE]
+                if check:
+                    spoof_job = (check, self.side.submit(
+                        lambda boxes: np.mean([m.p_real_batch(img, boxes) for m in self.spoof_models], axis=0),
+                        [f["box"] for f in check]))
             feats = self.arcface.embed(crops, flip=(mode != "live")) if (embed and crops) else None
+            screens = screens_job.result() if screens_job else []
             if spoof and self.screens and faces:
                 # a face inside a phone / laptop / monitor in the frame is a replay attack, whatever its size
-                screens = self.screens.detect(img)
                 for f in faces:
                     x1, y1, x2, y2 = f["box"]
                     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
@@ -570,12 +654,10 @@ class FaceEngine:
                             f["screen"] = {"label": label, "score": round(sc, 3),
                                            "box": [round(sx1, 1), round(sy1, 1), round(sx2, 1), round(sy2, 1)]}
                             break
-            if spoof and self.spoof_models:
-                check = [f for f in faces if min(f["box"][2] - f["box"][0], f["box"][3] - f["box"][1]) >= SPOOF_MIN_FACE]
-                if check:
-                    probs = np.mean([m.p_real_batch(img, [f["box"] for f in check]) for m in self.spoof_models], axis=0)
-                    for f, pr in zip(check, probs):
-                        f["p_real"] = round(float(pr), 4)
+            if spoof_job:
+                check, job = spoof_job
+                for f, pr in zip(check, job.result()):
+                    f["p_real"] = round(float(pr), 4)
             for f in faces:
                 if f.get("screen"):
                     f["p_real"] = 0.0  # shown on a phone / screen

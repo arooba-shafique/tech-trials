@@ -76,6 +76,54 @@ def _gpu_counts(students):
     )
 
 
+def _class_names(students):
+    return {str(s.id): {'name': s.full_name, 'roll': s.roll_number or ''} for s in students}
+
+
+def class_gallery_key(cls):
+    """Cache key for the GPU server's copy of this class gallery (changes whenever enrollments change)."""
+    stats = FaceEmbedding.objects.filter(student__student_class=cls, model_version=GPU_MODEL_VERSION)         .aggregate(n=Count('id'), last=Max('id'))
+    if not stats['n']:
+        return None
+    return f'class{cls.id}-n{stats["n"]}-last{stats["last"]}'
+
+
+def class_gallery(cls):
+    gallery = {}
+    for row in FaceEmbedding.objects.filter(student__student_class=cls, model_version=GPU_MODEL_VERSION)             .values('student_id', 'embedding'):
+        gallery.setdefault(str(row['student_id']), []).append(row['embedding'])
+    return gallery
+
+
+def annotate_results(results, names):
+    """Add names, apply the anti-spoof rule and pick the best match per student. Mutates results."""
+    best = {}
+    total_faces = unknown = spoof_blocked = 0
+    for img_idx, res in enumerate(results):
+        for f in res['faces']:
+            total_faces += 1
+            m = f.get('match')
+            # a phone screen / printed photo never counts as present, whoever it shows
+            f['spoof'] = f.get('p_real') is not None and f['p_real'] < SPOOF_REAL_THRESHOLD
+            f['spoof_checked'] = f.get('p_real') is not None
+            if f['spoof']:
+                spoof_blocked += 1
+                if m:
+                    m.update(names.get(m['student_id'], {}))
+                    m['spoof'] = True
+                continue
+            if m:
+                m.update(names.get(m['student_id'], {}))
+                prev = best.get(m['student_id'])
+                if prev is None or m['sim'] > prev['sim']:
+                    best[m['student_id']] = {'sim': m['sim'], 'confident': m['confident'], 'image': img_idx}
+            else:
+                unknown += 1
+            for c in f.get('candidates', []):
+                c.update(names.get(c['student_id'], {}))
+    return best, total_faces, unknown, spoof_blocked
+
+
 def _teacher_class(request, class_id):
     teacher, err = _require_teacher(request)
     if err:
@@ -256,31 +304,8 @@ def api_gpu_recognize(request):
     if error:
         return _json_error(error, 502)
 
-    names = {str(s.id): {'name': s.full_name, 'roll': s.roll_number or ''} for s in students}
-    best = {}
-    total_faces = unknown = spoof_blocked = 0
-    for img_idx, res in enumerate(data['results']):
-        for f in res['faces']:
-            total_faces += 1
-            m = f.get('match')
-            # a phone screen / printed photo never counts as present, whoever it shows
-            f['spoof'] = f.get('p_real') is not None and f['p_real'] < SPOOF_REAL_THRESHOLD
-            f['spoof_checked'] = f.get('p_real') is not None
-            if f['spoof']:
-                spoof_blocked += 1
-                if m:
-                    m.update(names.get(m['student_id'], {}))
-                    m['spoof'] = True
-                continue
-            if m:
-                m.update(names.get(m['student_id'], {}))
-                prev = best.get(m['student_id'])
-                if prev is None or m['sim'] > prev['sim']:
-                    best[m['student_id']] = {'sim': m['sim'], 'confident': m['confident'], 'image': img_idx}
-            else:
-                unknown += 1
-            for c in f.get('candidates', []):
-                c.update(names.get(c['student_id'], {}))
+    names = _class_names(students)
+    best, total_faces, unknown, spoof_blocked = annotate_results(data['results'], names)
 
     logger.info('AI recognize class=%s mode=%s spoof=%s faces=%s', cls.id, mode, payload['options']['spoof'], '; '.join(
         f"{(f.get('match') or {}).get('name', 'unknown')} {int(f.get('size', 0))}px "

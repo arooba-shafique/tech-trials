@@ -304,14 +304,20 @@
   var LIVE_WORKERS = 2;
   var live = { on: false, seen: {}, frames: 0, t0: 0, seq: 0, shown: 0, tracks: [], nextId: 1, raf: 0 };
 
+  var grabCanvas = null;
   function liveGrab() {
     var v = $('g-live-video');
     var maxW = $('g-live-quality').value === 'fast' ? 1280 : 1920;
     var s = Math.min(1, maxW / v.videoWidth);
-    var c = document.createElement('canvas');
-    c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
-    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    return new Promise(function (res) { c.toBlob(function (b) { res({ blob: b, w: c.width, h: c.height }); }, 'image/jpeg', 0.85); });
+    var c = grabCanvas || (grabCanvas = document.createElement('canvas'));
+    var w = Math.round(v.videoWidth * s), h = Math.round(v.videoHeight * s);
+    if (c.width !== w) c.width = w;
+    if (c.height !== h) c.height = h;
+    c.getContext('2d').drawImage(v, 0, 0, w, h);
+    // toBlob snapshots the canvas synchronously, so reusing one canvas for overlapping grabs is safe
+    return new Promise(function (res, rej) {
+      c.toBlob(function (b) { b ? res({ blob: b, w: w, h: h }) : rej(new Error('Could not encode frame')); }, 'image/jpeg', 0.85);
+    });
   }
 
   // ───────── face tracks: real-time boxes from the browser tracker, names from the GPU server ─────────
@@ -646,17 +652,125 @@
   }
 
   // ───────── engine: GPU server ─────────
+  // Frames go over one WebSocket as binary (4-byte seq + JPEG): no multipart upload, no base64, no new HTTP
+  // request per frame. If the socket is unavailable (server without Channels, network drop) frames go over HTTP
+  // until the socket reconnects, so live attendance never stops.
+  function liveSettings() {
+    var accurate = $('g-live-quality').value === 'accurate';
+    return { class_id: +state.classId, mode: accurate ? 'balanced' : 'live', tiles: accurate,
+             spoof: $('g-spoof').checked, threshold: +$('g-thr').value || 0.36 };
+  }
+
+  function httpFrame(fr, cfg) {
+    var fd = new FormData();
+    fd.append('class_id', cfg.class_id);
+    fd.append('mode', cfg.mode);
+    fd.append('tiles', cfg.tiles ? '1' : '0');
+    fd.append('spoof', cfg.spoof ? '1' : '0');
+    fd.append('threshold', cfg.threshold);
+    fd.append('images', fr.blob, 'frame.jpg');
+    return postForm('/api/ai/gpu/recognize/', fd);
+  }
+
+  var WS_FRAME_TIMEOUT = 8000;
+  var gws = { sock: null, ready: null, cfgKey: '', cfgMsg: '', seq: 0, pending: {}, retryAt: 0, opened: false,
+              transport: 'http', resolveReady: null, rejectReady: null };
+
+  function wsFailAll(err) {
+    var p = gws.pending; gws.pending = {};
+    Object.keys(p).forEach(function (k) { clearTimeout(p[k].timer); p[k].reject(err); });
+  }
+
+  function wsClose(reason) {
+    var sock = gws.sock, rej = gws.rejectReady, err = new Error(reason || 'WebSocket closed');
+    gws.sock = null; gws.ready = null; gws.cfgKey = ''; gws.resolveReady = gws.rejectReady = null;
+    if (sock) { sock.onopen = sock.onclose = sock.onmessage = sock.onerror = null; try { sock.close(1000); } catch (e) {} }
+    if (rej) rej(err);
+    wsFailAll(err);
+  }
+
+  // a promise that resolves once the socket is open and configured with these settings (null = use HTTP)
+  function wsReady(cfg) {
+    if (typeof WebSocket === 'undefined' || performance.now() < gws.retryAt) return null;
+    var key = JSON.stringify(cfg);
+    if (gws.sock && gws.cfgKey === key && gws.ready) return gws.ready;
+    if (!gws.sock) {
+      var sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/ai/gpu/live/');
+      sock.binaryType = 'arraybuffer';
+      gws.sock = sock; gws.opened = false;
+      sock.onopen = function () { gws.opened = true; if (gws.sock === sock && gws.cfgMsg) sock.send(gws.cfgMsg); };
+      sock.onmessage = function (ev) { wsMessage(sock, ev.data); };
+      sock.onclose = function () {
+        if (gws.sock !== sock) return;
+        // never opened = this server has no WebSocket support (or a proxy blocks it): use HTTP for a while
+        gws.retryAt = performance.now() + (gws.opened ? 2000 : 30000);
+        wsClose('WebSocket closed');
+      };
+    }
+    var prevReject = gws.rejectReady;
+    gws.cfgKey = key;
+    gws.cfgMsg = JSON.stringify(Object.assign({ type: 'config' }, cfg));
+    gws.ready = new Promise(function (res, rej) { gws.resolveReady = res; gws.rejectReady = rej; });
+    gws.ready.catch(function () {});
+    if (prevReject) prevReject(new Error('settings changed'));
+    if (gws.sock.readyState === 1) gws.sock.send(gws.cfgMsg);
+    return gws.ready;
+  }
+
+  function wsMessage(sock, data) {
+    if (gws.sock !== sock || typeof data !== 'string') return;
+    var m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (m.type === 'ready') {
+      if (gws.resolveReady) { gws.resolveReady(); gws.resolveReady = gws.rejectReady = null; }
+      return;
+    }
+    var p = m.seq != null ? gws.pending[m.seq] : null;
+    if (m.type === 'result') {
+      if (p) { delete gws.pending[m.seq]; clearTimeout(p.timer); p.resolve(m); }
+      return;
+    }
+    if (m.type === 'error') {
+      if (p) { delete gws.pending[m.seq]; clearTimeout(p.timer); p.reject(new Error(m.error)); }
+      if (m.fatal) {
+        gws.retryAt = performance.now() + 3000;
+        wsClose(m.error);
+      } else if (m.seq == null && gws.rejectReady) {  // config refused (no enrollments, no access): keep the socket
+        var r = gws.rejectReady; gws.cfgKey = ''; gws.ready = null; gws.resolveReady = gws.rejectReady = null;
+        var e = new Error(m.error); e.config = true; r(e);
+      }
+    }
+  }
+
+  function wsFrame(fr, ready) {
+    return ready.then(function () {
+      var sock = gws.sock;
+      if (!sock || sock.readyState !== 1) throw new Error('WebSocket not open');
+      var seq = gws.seq = (gws.seq + 1) >>> 0;
+      var head = new Uint8Array(4);
+      new DataView(head.buffer).setUint32(0, seq);
+      return new Promise(function (res, rej) {
+        var timer = setTimeout(function () {
+          delete gws.pending[seq];
+          rej(new Error('GPU frame timed out'));
+          if (gws.sock === sock) wsClose('frame timeout');  // replaced by a fresh socket on the next frame
+        }, WS_FRAME_TIMEOUT);
+        gws.pending[seq] = { resolve: res, reject: rej, timer: timer };
+        sock.send(new Blob([head, fr.blob]));
+      });
+    });
+  }
+
   function gpuFrame() {
+    var cfg = liveSettings();
     return liveGrab().then(function (fr) {
-      var accurate = $('g-live-quality').value === 'accurate';
-      var fd = new FormData();
-      fd.append('class_id', state.classId);
-      fd.append('mode', accurate ? 'balanced' : 'live');
-      fd.append('tiles', accurate ? '1' : '0');
-      fd.append('spoof', $('g-spoof').checked ? '1' : '0');
-      fd.append('threshold', $('g-thr').value);
-      fd.append('images', fr.blob, 'frame.jpg');
-      return postForm('/api/ai/gpu/recognize/', fd);
+      var ready = wsReady(cfg);
+      if (!ready) { gws.transport = 'http'; return httpFrame(fr, cfg); }
+      return wsFrame(fr, ready).then(function (j) { gws.transport = 'ws'; return j; }, function (e) {
+        if (e.config) throw e;  // a real problem (no enrollments / no access): show it
+        // transport problem (socket dropped, settings switched mid-frame): this frame goes over HTTP instead
+        gws.transport = 'http';
+        return httpFrame(fr, cfg);
+      });
     });
   }
 
@@ -706,7 +820,7 @@
       var secs = (performance.now() - live.t0) / 1000;
       $('g-live-fps').textContent = (live.frames / secs).toFixed(1);
       var trk = engine === 'gpu' && fastTrk.frames ? ' · ⚡ tracking ' + (fastTrk.frames / ((performance.now() - fastTrk.t0) / 1000)).toFixed(0) + ' fps' : '';
-      $('g-live-info').textContent = (engine === 'browser' ? '💻 Browser engine · ' : '🚀 GPU engine · ') +
+      $('g-live-info').textContent = (engine === 'browser' ? '💻 Browser engine · ' : '🚀 GPU engine (' + (gws.transport === 'ws' ? 'WebSocket' : 'HTTP') + ') · ') +
         live.frames + ' frames · ' + j.summary.gpu_ms + ' ms/frame' + trk +
         (live.spoofs ? ' · ⛔ ' + live.spoofs + ' spoof detections blocked' : '');
       liveRenderList();
@@ -733,6 +847,7 @@
   function liveStart() {
     if (!state.classId) { aiToast('Choose a class first', true); return; }
     if ($('g-live-auto').checked && !$('g-subject').value) { aiToast('Choose a subject first — attendance is saved for that subject', true); return; }
+    gws.retryAt = 0;  // try the WebSocket again on every start
     live = { on: true, seen: {}, frames: 0, t0: performance.now(), seq: 0, shown: 0, tracks: [], nextId: 1, raf: 0,
              queued: {}, saved: {}, timer: 0, spoofs: 0 };
     Object.keys(state.marked).forEach(function (id) { live.saved[id] = true; });
@@ -752,6 +867,7 @@
 
   function liveStop() {
     live.on = false;
+    wsClose('live stopped');
     clearInterval(live.timer);
     liveFlush();
     cancelAnimationFrame(live.raf);
