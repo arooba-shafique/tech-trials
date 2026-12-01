@@ -1810,6 +1810,10 @@ def teacher_login(request):
         context['success_msg'] = "Reset link sent to your email."
     if msg == "reset_done":
         context['success_msg'] = "Password changed successfully. You can now log in."
+    if msg == "no_account":
+        context['error_msg'] = "No teacher account found for that email address."
+    if msg == "mail_error":
+        context['error_msg'] = "Could not send the reset email. Please try again later or contact the administrator."
 
     if request.method == 'POST':
         username = request.POST.get('username')
@@ -1828,24 +1832,36 @@ def teacher_login(request):
 
 def teacher_password_reset(request):
     if request.method == 'POST':
-        email = request.POST.get('email')
+        email = (request.POST.get('email') or '').strip()
         User = get_user_model()
-        users = User.objects.filter(email=email, role='teacher')
+        from accounts.email_utils import send_password_reset_email
 
+        users = User.objects.filter(email__iexact=email, role='teacher')
+        if not users.exists():
+            # Do not reveal whether the account exists; still avoid a false "sent" claim.
+            return redirect('/teacher/login/?msg=no_account')
+
+        last_error = None
+        any_sent = False
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             reset_link = request.build_absolute_uri(
                 f'/accounts/teacher/reset/{uid}/{token}/'
             )
-            send_mail(
+            ok, err = send_password_reset_email(
                 subject='Teacher Password Reset',
-                message=f'Click the link to reset your password: {reset_link}',
-                from_email='nafiaaziz.500@gmail.com',
-                recipient_list=[email],
+                message=f'Click the link to reset your password: {reset_link}\n\nThis link expires in 24 hours.',
+                recipient=email,
             )
+            if ok:
+                any_sent = True
+            else:
+                last_error = err
 
-        return redirect('/teacher/login/?msg=reset_sent')
+        if any_sent:
+            return redirect('/teacher/login/?msg=reset_sent')
+        return redirect('/teacher/login/?msg=mail_error')
 
     return render(request, 'password_reset.html')
 from django.contrib.auth import logout

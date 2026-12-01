@@ -146,6 +146,12 @@ EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1',
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'nafiaaziz.500@gmail.com')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', 'qlyd mflf lbsp lwes')
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '20'))
+EMAIL_SSL_PORT = int(os.environ.get('EMAIL_SSL_PORT', '465'))
+# Prefer STARTTLS (587); set EMAIL_USE_SSL=true + EMAIL_USE_TLS=false for port 465
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'yes')
+# Optional: Resend HTTP API (recommended on Vercel — set RESEND_API_KEY in project env)
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 
 LOGIN_URL = 'teacher_login'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

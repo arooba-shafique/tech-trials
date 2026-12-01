@@ -9,10 +9,7 @@ urlpatterns = [
     path('manage-admins/edit/<int:pk>/', views.edit_admin_manager, name='edit_admin_manager'),          # ← add
     path('manage-admins/delete/<int:pk>/', views.delete_admin_manager, name='delete_admin_manager'),    # ← add
 
-   path('password-reset/', auth_views.PasswordResetView.as_view(
-        template_name='password_reset.html',
-        success_url='/admin-login/?msg=reset_sent'
-    ), name='password_reset'),
+   path('password-reset/', views.admin_password_reset, name='password_reset'),
 
     path('reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(
         template_name='password_reset_confirm.html',

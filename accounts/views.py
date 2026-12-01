@@ -41,6 +41,8 @@ def admin_login(request):
     msg = request.GET.get("msg")
     if msg == "reset_sent":
         messages.success(request, "Reset link sent to your email.")
+    elif msg == "reset_done":
+        messages.success(request, "Password changed successfully. You can now log in.")
     # ... (other messages)
 
     # 3. Handle Login Submission
@@ -91,25 +93,37 @@ def manage_admins(request):
 
 def admin_password_reset(request):
     if request.method == 'POST':
-        email = request.POST.get('email', '').strip()
+        email = (request.POST.get('email') or '').strip()
         User = get_user_model()
-        users = User.objects.filter(email=email).filter(
+        from .email_utils import send_password_reset_email
+
+        users = User.objects.filter(email__iexact=email).filter(
             Q(is_superuser=True) | Q(role='admin') | Q(role='admin_manager')
         )
+        if not users.exists():
+            messages.error(request, "No admin account found for that email address.")
+            return render(request, 'password_reset.html')
+
+        any_sent = False
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             reset_link = request.build_absolute_uri(
                 f'/reset/{uid}/{token}/'
             )
-            send_mail(
+            ok, err = send_password_reset_email(
                 subject='Admin Portal — Password Reset',
                 message=f'Click the link below to reset your password:\n\n{reset_link}\n\nThis link expires in 24 hours.',
-                from_email=None,
-                recipient_list=[email],
+                recipient=email,
             )
+            if ok:
+                any_sent = True
+
         logout(request)
-        return redirect('/admin-login/?msg=reset_sent')
+        if any_sent:
+            return redirect('/admin-login/?msg=reset_sent')
+        messages.error(request, "Could not send the reset email. Please try again later or contact support.")
+        return render(request, 'password_reset.html')
 
     return render(request, 'password_reset.html')
 
@@ -199,47 +213,63 @@ from django.shortcuts import render, redirect
 
 def student_password_reset(request):
     if request.method == 'POST':
-        email = request.POST.get('email')
+        email = (request.POST.get('email') or '').strip()
         User = get_user_model()
-        users = User.objects.filter(email=email, role='student')
+        from .email_utils import send_password_reset_email
 
+        users = User.objects.filter(email__iexact=email, role='student')
+        if not users.exists():
+            return redirect('/student/password-reset/?msg=no_account')
+
+        any_sent = False
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             reset_link = request.build_absolute_uri(
                 f'/accounts/student/reset/{uid}/{token}/'
             )
-            send_mail(
+            ok, err = send_password_reset_email(
                 subject='Student Password Reset',
-                message=f'Click the link to reset your password: {reset_link}',
-                from_email='nafiaaziz.500@gmail.com',
-                recipient_list=[email],
+                message=f'Click the link to reset your password: {reset_link}\n\nThis link expires in 24 hours.',
+                recipient=email,
             )
+            if ok:
+                any_sent = True
 
-        return redirect('/student/password-reset/?msg=sent')
+        if any_sent:
+            return redirect('/student/password-reset/?msg=sent')
+        return redirect('/student/password-reset/?msg=mail_error')
 
     return render(request, 'student_password_reset.html')
 
 
 def parent_password_reset(request):
     if request.method == 'POST':
-        email = request.POST.get('email')
+        email = (request.POST.get('email') or '').strip()
         User = get_user_model()
-        users = User.objects.filter(email=email, role='parent')
+        from .email_utils import send_password_reset_email
 
+        users = User.objects.filter(email__iexact=email, role='parent')
+        if not users.exists():
+            return redirect('/parent/password-reset/?msg=no_account')
+
+        any_sent = False
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
             reset_link = request.build_absolute_uri(
                 f'/accounts/parent/reset/{uid}/{token}/'
             )
-            send_mail(
+            ok, err = send_password_reset_email(
                 subject='Parent Password Reset',
-                message=f'Click the link to reset your password: {reset_link}',
-                from_email='nafiaaziz.500@gmail.com',
-                recipient_list=[email],
+                message=f'Click the link to reset your password: {reset_link}\n\nThis link expires in 24 hours.',
+                recipient=email,
             )
+            if ok:
+                any_sent = True
 
-        return redirect('/parent/password-reset/?msg=sent')
+        if any_sent:
+            return redirect('/parent/password-reset/?msg=sent')
+        return redirect('/parent/password-reset/?msg=mail_error')
 
     return render(request, 'parent_password_reset.html')
