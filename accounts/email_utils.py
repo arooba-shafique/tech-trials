@@ -30,7 +30,7 @@ def send_password_reset_email(subject: str, message: str, recipient: str) -> tup
         return True, None
     except Exception as exc:
         logger.exception("Password reset email failed for %s", recipient)
-        return False, _friendly_mail_error(exc)
+        return False, _friendly_mail_error(exc) + " " + _config_diag()
 
 
 def _send_via_resend(subject: str, message: str, recipient: str, api_key: str) -> tuple[bool, str | None]:
@@ -110,6 +110,13 @@ def _friendly_mail_error(exc: Exception) -> str:
             "Set a valid EMAIL_HOST_USER / EMAIL_HOST_PASSWORD (Gmail App Password) and redeploy."
         )
     if any(k in lowered for k in ('disconnected', 'connection', 'timed out', 'timeout', 'refused', 'network')):
+        # Gmail often drops the connection during AUTH when the app password is wrong/expired.
+        if 'smtp' in lowered or 'gmail' in lowered or name.startswith('SMTP'):
+            return (
+                "Email login failed (server closed the connection — usually a bad Gmail App Password). "
+                "In Vercel set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD (16-char App Password from "
+                "Google Account → Security → 2-Step Verification → App passwords), then redeploy."
+            )
         return (
             "Could not connect to the email server. "
             "Check EMAIL_HOST / EMAIL_PORT / EMAIL_USE_TLS and that outbound SMTP is allowed."
@@ -119,5 +126,74 @@ def _friendly_mail_error(exc: Exception) -> str:
     return f"Could not send email ({name}). Check server email settings."
 
 
+def _config_diag() -> str:
+    """Short, non-secret config snapshot to show in the UI on send failure."""
+    user = getattr(settings, 'EMAIL_HOST_USER', '') or ''
+    pw = getattr(settings, 'EMAIL_HOST_PASSWORD', '') or ''
+    host = getattr(settings, 'EMAIL_HOST', '')
+    port = getattr(settings, 'EMAIL_PORT', '')
+    resend = bool(getattr(settings, 'RESEND_API_KEY', ''))
+    return (
+        f"[host={host}:{port}, user={'set' if user else 'MISSING'}"
+        f"({len(user)}ch), password={'set' if pw else 'MISSING'}({len(pw)}ch),"
+        f" resend={'yes' if resend else 'no'}]"
+    )
+
+
 def smtp_configured() -> bool:
     return bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)
+
+
+def find_users_for_reset(email: str, portal: str):
+    """
+    Find auth users eligible for a password-reset email for a portal.
+    portal: 'teacher' | 'student' | 'parent' | 'admin'
+
+    Matches either the User.email or the linked profile email, and does not
+    require User.role to be set when a matching profile exists (login allows
+    that). Deduplicates by user pk.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    User = get_user_model()
+    email = (email or '').strip()
+    if not email:
+        return User.objects.none()
+
+    email_q = Q(email__iexact=email)
+
+    if portal == 'teacher':
+        from academics.models import TeacherProfile
+        by_role = User.objects.filter(email_q, role='teacher')
+        linked = User.objects.filter(teacher_profile__isnull=False).filter(
+            Q(email__iexact=email) | Q(teacher_profile__email__iexact=email)
+        )
+        # Profiles whose email matches even if user.email is empty
+        profile_users = User.objects.filter(
+            teacher_profile__email__iexact=email,
+            teacher_profile__isnull=False,
+        )
+        return (by_role | linked | profile_users).distinct()
+
+    if portal == 'student':
+        from academics.models import StudentProfile
+        by_role = User.objects.filter(email_q, role='student')
+        # StudentProfile.user has no custom related_name → reverse is "studentprofile"
+        linked = User.objects.filter(studentprofile__isnull=False).filter(
+            Q(email__iexact=email) | Q(studentprofile__email__iexact=email)
+        )
+        return (by_role | linked).distinct()
+
+    if portal == 'parent':
+        from academics.models import ParentProfile
+        by_role = User.objects.filter(email_q, role='parent')
+        linked = User.objects.filter(parent_profile__isnull=False).filter(
+            Q(email__iexact=email) | Q(parent_profile__email__iexact=email)
+        )
+        return (by_role | linked).distinct()
+
+    # admin
+    return User.objects.filter(email_q).filter(
+        Q(is_superuser=True) | Q(role__in=['admin', 'admin_manager', 'principal'])
+    ).distinct()

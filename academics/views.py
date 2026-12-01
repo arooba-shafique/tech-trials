@@ -1799,8 +1799,6 @@ def clear_timetable(request):
 
 from django.contrib.auth import authenticate, login, logout
 
-from django.contrib.auth import logout, authenticate, login
-
 
 def teacher_login(request):
     context = {}
@@ -1813,8 +1811,17 @@ def teacher_login(request):
     if msg == "no_account":
         context['error_msg'] = "No teacher account found for that email address."
     if msg == "mail_error":
-        reason = request.GET.get('reason', '')
-        context['error_msg'] = "Could not send the reset email. " + (reason if reason else "Please try again later or contact the administrator.")
+        from urllib.parse import unquote
+        detail = (
+            request.GET.get('reason')
+            or request.GET.get('err')
+            or request.session.pop('mail_error_detail', None)
+        )
+        detail = unquote(detail or '')
+        context['error_msg'] = (
+            ("Could not send the reset email. " + detail) if detail
+            else "Could not send the reset email. Please try again later or contact the administrator."
+        )
 
     if request.method == 'POST':
         username = request.POST.get('username')
@@ -1834,16 +1841,14 @@ def teacher_login(request):
 def teacher_password_reset(request):
     if request.method == 'POST':
         email = (request.POST.get('email') or '').strip()
-        User = get_user_model()
-        from accounts.email_utils import send_password_reset_email
+        from accounts.email_utils import send_password_reset_email, find_users_for_reset
 
-        users = User.objects.filter(email__iexact=email, role='teacher')
+        users = find_users_for_reset(email, 'teacher')
         if not users.exists():
-            # Do not reveal whether the account exists; still avoid a false "sent" claim.
             return redirect('/teacher/login/?msg=no_account')
 
-        last_error = None
         any_sent = False
+        last_err = None
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
@@ -1858,12 +1863,15 @@ def teacher_password_reset(request):
             if ok:
                 any_sent = True
             else:
-                last_error = err
+                last_err = err
 
         if any_sent:
             return redirect('/teacher/login/?msg=reset_sent')
-        from urllib.parse import quote
-        return redirect(f'/teacher/login/?msg=mail_error&reason={quote(last_error or "Unknown error")}')
+        if last_err:
+            from urllib.parse import quote
+            request.session['mail_error_detail'] = last_err
+            return redirect('/teacher/login/?msg=mail_error&reason=' + quote(last_err, safe='') + '&err=' + quote(last_err, safe=''))
+        return redirect('/teacher/login/?msg=mail_error')
 
     return render(request, 'password_reset.html', {
         'back_url': '/teacher/login/',

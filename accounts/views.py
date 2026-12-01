@@ -94,12 +94,9 @@ def manage_admins(request):
 def admin_password_reset(request):
     if request.method == 'POST':
         email = (request.POST.get('email') or '').strip()
-        User = get_user_model()
-        from .email_utils import send_password_reset_email
+        from .email_utils import send_password_reset_email, find_users_for_reset
 
-        users = User.objects.filter(email__iexact=email).filter(
-            Q(is_superuser=True) | Q(role='admin') | Q(role='admin_manager')
-        )
+        users = find_users_for_reset(email, 'admin')
         if not users.exists():
             messages.error(request, "No admin account found for that email address.")
             return render(request, 'password_reset.html')
@@ -217,10 +214,9 @@ from django.shortcuts import render, redirect
 def student_password_reset(request):
     if request.method == 'POST':
         email = (request.POST.get('email') or '').strip()
-        User = get_user_model()
-        from .email_utils import send_password_reset_email
+        from .email_utils import send_password_reset_email, find_users_for_reset
 
-        users = User.objects.filter(email__iexact=email, role='student')
+        users = find_users_for_reset(email, 'student')
         if not users.exists():
             return redirect('/student/password-reset/?msg=no_account')
 
@@ -253,10 +249,9 @@ def student_password_reset(request):
 def parent_password_reset(request):
     if request.method == 'POST':
         email = (request.POST.get('email') or '').strip()
-        User = get_user_model()
-        from .email_utils import send_password_reset_email
+        from .email_utils import send_password_reset_email, find_users_for_reset
 
-        users = User.objects.filter(email__iexact=email, role='parent')
+        users = find_users_for_reset(email, 'parent')
         if not users.exists():
             return redirect('/parent/password-reset/?msg=no_account')
 
