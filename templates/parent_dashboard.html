@@ -263,6 +263,9 @@ tbody tr:hover td{background:#f8fbfe}
 /* ── FILTER ── */
 .af-btn{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;border:1px solid var(--rim2);background:var(--panel);color:var(--t2);transition:all .15s}
 .af-btn.active{background:#0d9488;color:#fff;border-color:#0d9488}
+.att-subj-btn{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;border:1px solid var(--rim2);background:var(--panel);color:var(--t2);transition:all .15s}
+.att-subj-btn:hover{color:var(--t1);border-color:var(--t3)}
+.att-subj-btn.active{background:#0d9488;color:#fff;border-color:#0d9488}
 
 /* ── PAGE HERO ── */
 .page-hero{padding:28px 0 0;margin-bottom:28px}
@@ -895,12 +898,18 @@ tbody tr:hover td{background:#f8fbfe}
     </div>
 
     <div class="card">
-      <div class="card-head"><div class="card-title"><div class="card-title-dot" style="background:#0d9488"></div>Attendance Log</div></div>
+      <div class="card-head"><div class="card-title"><div class="card-title-dot" style="background:#0d9488"></div>Attendance History</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <button class="att-subj-btn active" onclick="filterAttLog('{{ student.id }}','all',this)">All Subjects</button>
+        {% for s in student.subject_attendance %}
+        <button class="att-subj-btn" onclick="filterAttLog('{{ student.id }}','{{ s.id }}',this)">{{ s.name }}</button>
+        {% endfor %}
+      </div>
       <div class="table-wrap"><table>
         <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
         <tbody>
           {% for record in student.attendances.all|slice:":15" %}
-          <tr>
+          <tr class="att-log-row" data-subject="{{ record.subject_id }}">
             <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">{{ record.date }}</td>
             <td style="color:var(--t2)">{{ record.subject.name }}</td>
             <td>{% if record.status == 'present' %}<span class="badge badge-green">Present</span>{% elif record.status == 'absent' %}<span class="badge badge-rose">Absent</span>{% else %}<span class="badge badge-teal">Leave</span>{% endif %}</td>
@@ -1184,6 +1193,17 @@ function filterTasks(status, btn){
   });
   var taskSelect2 = document.getElementById('task-child-filter');
   if(taskSelect2){ taskSelect2.disabled = !!activeChildId; }
+}
+
+/* ── ATTENDANCE LOG SUBJECT FILTER ── */
+function filterAttLog(studentId, subjectId, btn){
+  var block = document.querySelector('.att-student-block[data-child="'+studentId+'"]');
+  if(!block) return;
+  block.querySelectorAll('.att-subj-btn').forEach(function(b){b.classList.remove('active')});
+  if(btn) btn.classList.add('active');
+  block.querySelectorAll('.att-log-row').forEach(function(r){
+    r.style.display = (subjectId==='all' || r.dataset.subject===subjectId) ? '' : 'none';
+  });
 }
 
 /* ── TIMETABLE DAY FILTER ── */
