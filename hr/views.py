@@ -149,7 +149,7 @@ def employee_edit(request, employee_id):
             emp_salary.save()
 
         messages.success(request, f'Employee {employee.full_name} updated successfully.')
-        return redirect('admin_console')
+        return redirect('/admin-console/?section=staff')
 
     context = {
         'employee': employee,
@@ -176,7 +176,7 @@ def employee_delete(request, employee_id):
         employee.is_employee_separated = True
         employee.save()
         messages.success(request, f'{employee.full_name} has been marked as separated.')
-        return redirect('admin_console')
+        return redirect('/admin-console/?section=staff')
 
     return render(request, 'hr/employee_delete_confirm.html', {
         'employee': employee,
@@ -544,7 +544,7 @@ def save_employee_overrides(request):
         return HttpResponse("Unauthorized", status=403)
 
     if request.method != 'POST':
-        return redirect('admin_console')
+        return redirect('/admin-console/?section=salary-config')
 
     month = int(request.POST.get('month', timezone.now().month))
     year = int(request.POST.get('year', timezone.now().year))
@@ -641,7 +641,7 @@ def add_employee_salary(request, employee_id):
             sal.employee = employee
             sal.save()
             messages.success(request, f'Salary structure saved for {employee.full_name}.')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=staff')
     else:
         form = EmployeeSalaryForm(initial={'employee': employee})
     return render(request, 'hr/employee_salary_form.html', {
@@ -663,7 +663,7 @@ def edit_employee_salary(request, employee_id):
         if form.is_valid():
             form.save()
             messages.success(request, f'Salary structure updated for {employee.full_name}.')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=staff')
     else:
         form = EmployeeSalaryForm(instance=sal)
     return render(request, 'hr/employee_salary_form.html', {
@@ -683,7 +683,7 @@ def delete_employee_salary(request, employee_id):
     if sal:
         sal.delete()
         messages.success(request, f'Salary structure deleted for {employee.full_name}.')
-    return redirect('admin_console')
+    return redirect('/admin-console/?section=staff')
 
 
 # ─────────────────────────────────────────────
@@ -709,7 +709,7 @@ def generate_monthly_salary(request):
     if request.method == 'POST':
         if not config:
             messages.error(request, f'No salary configuration found for {calendar.month_name[month]} {year}. Please save salary configuration first.')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=generate-salary')
         month = int(request.POST.get('month', timezone.now().month))
         year = int(request.POST.get('year', timezone.now().year))
         total_working_days = int(request.POST.get('total_working_days', config.default_working_days))
@@ -758,9 +758,9 @@ def generate_monthly_salary(request):
 
         month_name = calendar.month_name[month]
         messages.success(request, f'Salary generated for {month_name} {year}: {created_count} new, {updated_count} updated.')
-        return redirect('admin_console')
+        return redirect('/admin-console/?section=generate-salary')
 
-    return redirect('admin_console')
+    return redirect('/admin-console/?section=generate-salary')
 
 
 # ─────────────────────────────────────────────
@@ -814,11 +814,11 @@ def monthly_salary_list(request):
                 pay_status='paid', payment_date=pay_date
             )
             messages.success(request, f'{count} salary records marked as paid.')
-            return redirect('admin_console')
+            return redirect(f'/admin-console/?section=salary-sheet&month={month}&year={year}')
         elif action == 'bulk_delete' and selected_ids:
             count = MonthlySalary.objects.filter(pk__in=selected_ids).delete()[0]
             messages.success(request, f'{count} salary records deleted.')
-            return redirect('admin_console')
+            return redirect(f'/admin-console/?section=salary-sheet&month={month}&year={year}')
 
     # Totals
     total_gross = sum(s.gross_salary for s in salaries)
@@ -826,7 +826,7 @@ def monthly_salary_list(request):
     total_net = sum(s.net_salary for s in salaries)
     total_basic = sum(s.basic_salary for s in salaries)
 
-    return redirect('admin_console')
+    return redirect(f'/admin-console/?section=salary-sheet&month={month}&year={year}')
 
 
 # ─────────────────────────────────────────────
@@ -871,7 +871,7 @@ def edit_monthly_salary(request, pk):
                 pass
         salary.save()
         messages.success(request, f'Salary updated for {salary.employee.full_name}.')
-        return redirect('admin_console')
+        return redirect(f'/admin-console/?section=salary-sheet&month={salary.month}&year={salary.year}')
 
     return render(request, 'hr/edit_monthly_salary.html', {'salary': salary})
 
@@ -893,7 +893,7 @@ def delete_monthly_salary(request, pk):
     name = salary.employee.full_name
     salary.delete()
     messages.success(request, f'Salary record deleted for {name}.')
-    return redirect('admin_console')
+    return redirect(f'/admin-console/?section=salary-sheet&month={month}&year={year}')
 
 
 # ─────────────────────────────────────────────
@@ -1077,7 +1077,7 @@ def import_salary_excel(request):
         return HttpResponse("Unauthorized", status=403)
 
     if request.method != 'POST':
-        return redirect('admin_console')
+        return redirect('/admin-console/?section=salary-sheet')
 
     month = int(request.POST.get('month', timezone.now().month))
     year = int(request.POST.get('year', timezone.now().year))
@@ -1324,7 +1324,7 @@ def salary_slip_all(request):
     if salaries:
         school = getattr(salaries[0].employee, 'school', None)
 
-    return redirect('admin_console')
+    return redirect(f'/admin-console/?section=salary-slips&month={month}&year={year}')
 
 
 # ─────────────────────────────────────────────

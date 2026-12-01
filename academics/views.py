@@ -572,6 +572,7 @@ def admin_dashboard(request):
         'assignments': 'Staff Assignments', 'timetable': 'Timetable', 'exams': 'Exams',
         'results': 'Grades & Results', 'salary-config': 'Salary Configuration',
         'salary-sheet': 'Salary Sheet', 'salary-slips': 'Salary Slips',
+        'generate-salary': 'Generate Salary', 'bank-letters': 'Bank Letters',
         'hr-attendance': 'Monthly Attendance', 'credentials': 'Credentials Generator',
         'left-employees': 'Left Employees', 'manage-admins': 'Manage Admins',
     }
@@ -617,7 +618,7 @@ def add_model_entry(request, form_class, model_name, template_name):
             form.save()
             tag = SECTION_TAGS.get(model_name, 'dashboard')
             messages.success(request, f'{model_name} added successfully.', extra_tags=tag)
-            return redirect('admin_console')
+            return redirect(f'/admin-console/?section={tag}')
     else:
         form = form_class()
     return render(request, template_name, {'form': form, 'model_name': model_name})
@@ -631,7 +632,7 @@ def edit_model_entry(request, instance, form_class, model_name, template_name):
             form.save()
             tag = SECTION_TAGS.get(model_name, 'dashboard')
             messages.success(request, f'{model_name} updated successfully.', extra_tags=tag)
-            return redirect('admin_console')
+            return redirect(f'/admin-console/?section={tag}')
     else:
         form = form_class(instance=instance)
     return render(request, template_name, {'form': form, 'model_name': model_name, 'edit': True})
@@ -643,7 +644,7 @@ def delete_model_entry(request, instance, model_name):
         instance.delete()
         tag = SECTION_TAGS.get(model_name, 'dashboard')
         messages.success(request, f'{model_name} deleted successfully.', extra_tags=tag)
-    return redirect('admin_console')
+    return redirect(f'/admin-console/?section={tag}')
 
 
 from django.contrib.auth import get_user_model
@@ -681,7 +682,7 @@ def edit_student(request, pk):
                 student.user.email = form.cleaned_data['email']
                 student.user.save(update_fields=['email'])
             messages.success(request, 'Student updated successfully.', extra_tags='students')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=students')
     else:
         # Pre-fill email from model field first, fallback to linked user
         initial_email = student.email or (student.user.email if student.user else '')
@@ -1006,7 +1007,7 @@ def add_student(request):
             form.save_m2m()
 
             messages.success(request, 'Student added successfully.', extra_tags='students')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=students')
     else:
         form = StudentProfileForm(school=school)
     return render(request, 'add_entry.html', {'form': form, 'model_name': 'Student'})
@@ -1052,7 +1053,7 @@ def add_parent(request):
 
             messages.success(request, 'Parent added successfully.', extra_tags='parents')
 
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=parents')
 
     else:
         form = ParentProfileForm(school=school)
@@ -1078,7 +1079,7 @@ def edit_parent(request, pk):
                 parent.user.email = form.cleaned_data['email']
                 parent.user.save(update_fields=['email'])
             messages.success(request, 'Parent updated successfully.', extra_tags='parents')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=parents')
     else:
         # Pre-fill email from model field first, fallback to linked user
         initial_email = parent.email or (parent.user.email if parent.user else '')
@@ -1192,7 +1193,7 @@ def add_class(request):
             cls.school = get_user_school(request.user)
             cls.save()
             messages.success(request, 'Class added successfully.', extra_tags='classes')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=classes')
     else:
         form = ClassForm()
     return render(request, 'add_entry.html', {'form': form, 'model_name': 'Class'})
@@ -1229,7 +1230,7 @@ def add_subject(request):
             subject.school = get_user_school(request.user)
             subject.save()
             messages.success(request, 'Subject added successfully.', extra_tags='subjects')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=subjects')
     else:
         form = SubjectForm()
     return render(request, 'add_entry.html', {'form': form, 'model_name': 'Subject'})
@@ -1264,7 +1265,7 @@ def add_assignment(request):
         if form.is_valid():
             form.save()
             messages.success(request, 'Assignment added successfully.', extra_tags='assignments')
-            return redirect('admin_console')
+            return redirect('/admin-console/?section=assignments')
     else:
         qs = Class.objects.all()
         school = get_user_school(request.user)
@@ -1448,7 +1449,7 @@ def teacher_mark_attendance(request):
         messages.success(request, f'Attendance saved for {cls} ({students.count()} students).', extra_tags='attendance')
         return redirect('/teacher_dashboard/?tab=attendance')
 
-    return redirect('teacher_dashboard')
+    return redirect('/teacher_dashboard/?tab=attendance')
 
 def teacher_add_hometask(request):
     teacher = get_teacher(request)
@@ -1467,7 +1468,7 @@ def teacher_add_hometask(request):
         )
         messages.success(request, 'Task uploaded successfully.', extra_tags='hometasks')
         return redirect(f'/teacher_dashboard/?tab=class-mgmt&cls={cls.id}&cd=tasks')
-    return redirect('teacher_dashboard')
+    return redirect('/teacher_dashboard/?tab=class-mgmt')
 
 
 def teacher_edit_hometask(request, pk):
@@ -1510,7 +1511,7 @@ def teacher_add_exam(request):
         messages.success(request, 'Exam created.', extra_tags='exams')
         return redirect('/teacher_dashboard/?tab=exams-marks')
 
-        return redirect('teacher_dashboard')
+        return redirect('/teacher_dashboard/?tab=exams-marks')
 
 
 def teacher_edit_exam(request, pk):
@@ -1523,7 +1524,7 @@ def teacher_edit_exam(request, pk):
         exam.passing_marks = request.POST.get('passing_marks', exam.passing_marks)
         exam.save()
         messages.success(request, 'Exam updated.', extra_tags='exams')
-        return redirect('teacher_dashboard')
+        return redirect('/teacher_dashboard/?tab=exams-marks')
     return render(request, 'teacher_edit_exam.html', {'exam': exam})
 
 
@@ -1533,7 +1534,7 @@ def teacher_delete_exam(request, pk):
     if request.method == 'POST':
         exam.delete()
         messages.success(request, 'Exam deleted.', extra_tags='exams')
-    return redirect('teacher_dashboard')
+    return redirect('/teacher_dashboard/?tab=exams-marks')
 
 
 def teacher_add_result(request):
@@ -1542,7 +1543,7 @@ def teacher_add_result(request):
         exam_id = request.POST.get('exam')
         if not exam_id:
             messages.error(request, 'Please select an exam.', extra_tags='results')
-            return redirect('teacher_dashboard')
+            return redirect('/teacher_dashboard/?tab=exams-marks')
 
         exam = get_object_or_404(Exam, id=exam_id)
         students = StudentProfile.objects.filter(student_class=exam.assigned_class)
@@ -1569,7 +1570,7 @@ def teacher_add_result(request):
         messages.success(request, f'Marks saved for {saved_count} student(s).', extra_tags='results')
         return redirect('/teacher_dashboard/?tab=exams-marks')
 
-    return redirect('teacher_dashboard')
+    return redirect('/teacher_dashboard/?tab=exams-marks')
 
 import json
 from django.http import JsonResponse
