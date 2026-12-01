@@ -68,145 +68,6 @@
             background: #1d4ed8;
         }
 
-        /* ── Cascading children picker ── */
-        #children-picker { margin-top: 16px; }
-        #children-picker > label { margin-top: 0; }
-
-        .cp-field { margin-top: 12px; }
-        .cp-field > label {
-            margin-top: 0;
-            font-size: 12.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: .4px;
-            color: #6b7280;
-        }
-
-        .cp-combo { position: relative; }
-        .cp-combo input.cp-input {
-            width: 100%;
-            margin-top: 0;
-            padding: 10px 34px 10px 12px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            font-size: 14px;
-            box-sizing: border-box;
-            font-family: inherit;
-            background: #fff;
-        }
-        .cp-combo input.cp-input:focus {
-            outline: none;
-            border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37,99,235,.12);
-        }
-        .cp-combo .cp-caret {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            pointer-events: none;
-            color: #9ca3af;
-            font-size: 11px;
-        }
-
-        .cp-menu {
-            position: absolute;
-            left: 0;
-            right: 0;
-            top: calc(100% + 4px);
-            z-index: 30;
-            max-height: 200px;
-            overflow-y: auto;
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            box-shadow: 0 8px 24px rgba(0,0,0,.12);
-            display: none;
-        }
-        .cp-menu.open { display: block; }
-        .cp-opt {
-            padding: 10px 12px;
-            font-size: 13.5px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            border-bottom: 1px solid #f3f4f6;
-        }
-        .cp-opt:last-child { border-bottom: none; }
-        .cp-opt:hover, .cp-opt.active { background: #eff6ff; color: #1d4ed8; }
-        .cp-opt .cp-check {
-            width: 14px; height: 14px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 4px;
-            flex-shrink: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 10px;
-            color: #fff;
-            background: #fff;
-        }
-        .cp-opt.selected .cp-check {
-            background: #2563eb;
-            border-color: #2563eb;
-        }
-        .cp-opt.selected .cp-check::after { content: '✓'; }
-        .cp-opt .cp-sub {
-            margin-left: auto;
-            font-size: 11.5px;
-            color: #9ca3af;
-            white-space: nowrap;
-        }
-        .cp-empty {
-            padding: 14px 12px;
-            text-align: center;
-            color: #9ca3af;
-            font-size: 13px;
-        }
-
-        .cp-selected {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 10px;
-            min-height: 4px;
-        }
-        .cp-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 10px;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 20px;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: #1d4ed8;
-        }
-        .cp-chip button {
-            width: auto;
-            margin: 0;
-            padding: 0;
-            background: none;
-            border: none;
-            color: #64748b;
-            font-size: 14px;
-            line-height: 1;
-            cursor: pointer;
-            font-weight: 700;
-        }
-        .cp-chip button:hover { background: none; color: #dc2626; }
-
-        .cp-hint {
-            margin-top: 6px;
-            font-size: 12px;
-            color: #9ca3af;
-        }
-
-        /* Hide raw checkbox list from Django */
-        #id_students { display: none !important; }
-
         @media (max-width: 768px) {
             .form-container { padding: 20px; margin: 15px; }
             h2 { font-size: 1.3rem; }
@@ -239,6 +100,145 @@
             {% endfor %}
 
             {% if form.students %}
+            <style>
+                #children-picker { margin-top: 16px; }
+                #children-picker > label { margin-top: 0; }
+
+                .cp-field { margin-top: 12px; }
+                .cp-field > label {
+                    margin-top: 0;
+                    font-size: 12.5px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: .4px;
+                    color: #6b7280;
+                }
+
+                .cp-combo { position: relative; }
+                .cp-combo input.cp-input {
+                    width: 100%;
+                    margin-top: 0;
+                    padding: 10px 34px 10px 12px;
+                    border: 1px solid #ccc;
+                    border-radius: 8px;
+                    font-size: 14px;
+                    box-sizing: border-box;
+                    font-family: inherit;
+                    background: #fff;
+                }
+                .cp-combo input.cp-input:focus {
+                    outline: none;
+                    border-color: #2563eb;
+                    box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+                }
+                .cp-combo .cp-caret {
+                    position: absolute;
+                    right: 12px;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    pointer-events: none;
+                    color: #9ca3af;
+                    font-size: 11px;
+                    line-height: 1;
+                }
+
+                .cp-menu {
+                    position: absolute;
+                    left: 0;
+                    right: 0;
+                    top: calc(100% + 4px);
+                    z-index: 30;
+                    max-height: 200px;
+                    overflow-y: auto;
+                    background: #fff;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 8px;
+                    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+                    display: none;
+                }
+                .cp-menu.open { display: block; }
+                .cp-opt {
+                    padding: 10px 12px;
+                    font-size: 13.5px;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    border-bottom: 1px solid #f3f4f6;
+                }
+                .cp-opt:last-child { border-bottom: none; }
+                .cp-opt:hover, .cp-opt.active { background: #eff6ff; color: #1d4ed8; }
+                .cp-opt .cp-check {
+                    width: 14px; height: 14px;
+                    border: 1.5px solid #cbd5e1;
+                    border-radius: 4px;
+                    flex-shrink: 0;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 10px;
+                    color: #fff;
+                    background: #fff;
+                }
+                .cp-opt.selected .cp-check {
+                    background: #2563eb;
+                    border-color: #2563eb;
+                }
+                .cp-opt.selected .cp-check::after { content: '✓'; }
+                .cp-opt .cp-sub {
+                    margin-left: auto;
+                    font-size: 11.5px;
+                    color: #9ca3af;
+                    white-space: nowrap;
+                }
+                .cp-empty {
+                    padding: 14px 12px;
+                    text-align: center;
+                    color: #9ca3af;
+                    font-size: 13px;
+                }
+
+                .cp-selected {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px;
+                    margin-top: 10px;
+                    min-height: 4px;
+                }
+                .cp-chip {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 5px 10px;
+                    background: #eff6ff;
+                    border: 1px solid #bfdbfe;
+                    border-radius: 20px;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: #1d4ed8;
+                }
+                .cp-chip button {
+                    width: auto;
+                    margin: 0;
+                    padding: 0;
+                    background: none;
+                    border: none;
+                    color: #64748b;
+                    font-size: 14px;
+                    line-height: 1;
+                    cursor: pointer;
+                    font-weight: 700;
+                }
+                .cp-chip button:hover { background: none; color: #dc2626; }
+
+                .cp-hint {
+                    margin-top: 6px;
+                    font-size: 12px;
+                    color: #9ca3af;
+                }
+
+                #id_students { display: none !important; }
+            </style>
             <div id="children-picker">
                 <label>Select Children</label>
 
@@ -270,6 +270,214 @@
                 {{ form.students }}
                 {{ form.students.errors }}
             </div>
+            <script>
+            (function () {
+                var source = document.getElementById('id_students');
+                if (!source) return;
+                if (source.dataset.cpBound === '1') return;
+                source.dataset.cpBound = '1';
+
+                var checkboxes = [];
+                var items = []; // {id, name, cls, cb}
+
+                source.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+                    var labelEl = cb.closest('label');
+                    var text = labelEl ? labelEl.textContent.trim() : cb.value;
+                    var parts = text.split('—');
+                    var name = (parts[0] || text).trim();
+                    var cls = (parts[1] || '').trim() || 'No Class';
+                    checkboxes.push(cb);
+                    items.push({ id: cb.value, name: name, cls: cls, cb: cb });
+                });
+
+                // Unique sorted classes
+                var classes = [];
+                items.forEach(function (it) {
+                    if (classes.indexOf(it.cls) === -1) classes.push(it.cls);
+                });
+                classes.sort();
+
+                var selectedClass = '';
+
+                var classInput  = document.getElementById('cp-class-input');
+                var classMenu   = document.getElementById('cp-class-menu');
+                var studentInput= document.getElementById('cp-student-input');
+                var studentMenu = document.getElementById('cp-student-menu');
+                var selectedEl  = document.getElementById('cp-selected');
+                var hintEl      = document.getElementById('cp-hint');
+                if (!classInput || !studentInput) return;
+
+                function openMenu(menu, input) {
+                    menu.classList.add('open');
+                    input.setAttribute('aria-expanded', 'true');
+                }
+                function closeMenu(menu, input) {
+                    menu.classList.remove('open');
+                    input.setAttribute('aria-expanded', 'false');
+                }
+
+                function findCb(id) {
+                    return checkboxes.filter(function (c) { return c.value === String(id); })[0];
+                }
+
+                /* ── Class combobox ── */
+                function renderClassMenu() {
+                    var q = classInput.value.toLowerCase().trim();
+                    var list = classes.filter(function (c) {
+                        return !q || c.toLowerCase().indexOf(q) !== -1;
+                    });
+                    classMenu.innerHTML = '';
+                    if (!list.length) {
+                        classMenu.innerHTML = '<div class="cp-empty">No classes match.</div>';
+                        return;
+                    }
+                    list.forEach(function (c) {
+                        var opt = document.createElement('div');
+                        opt.className = 'cp-opt' + (c === selectedClass ? ' selected' : '');
+                        opt.setAttribute('role', 'option');
+                        opt.innerHTML = '<span class="cp-check"></span><span></span>';
+                        opt.children[1].textContent = c;
+                        opt.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            selectClass(c);
+                        });
+                        classMenu.appendChild(opt);
+                    });
+                }
+
+                function selectClass(c) {
+                    selectedClass = c;
+                    classInput.value = c;
+                    closeMenu(classMenu, classInput);
+                    studentInput.disabled = false;
+                    studentInput.placeholder = 'Type student name…';
+                    if (hintEl) hintEl.textContent = 'Type to search students in ' + c + '. Select one or more.';
+                    renderStudentMenu();
+                    renderSelected();
+                    studentInput.focus();
+                }
+
+                /* ── Student combobox (multi-select) ── */
+                function classStudents() {
+                    return items.filter(function (it) { return it.cls === selectedClass; });
+                }
+
+                function renderStudentMenu() {
+                    if (!selectedClass) {
+                        studentMenu.innerHTML = '<div class="cp-empty">Select a class first.</div>';
+                        return;
+                    }
+                    var q = studentInput.value.toLowerCase().trim();
+                    var list = classStudents().filter(function (it) {
+                        return !q || it.name.toLowerCase().indexOf(q) !== -1;
+                    });
+                    studentMenu.innerHTML = '';
+                    if (!list.length) {
+                        studentMenu.innerHTML = '<div class="cp-empty">No students match.</div>';
+                        return;
+                    }
+                    list.forEach(function (it) {
+                        var checked = it.cb.checked;
+                        var opt = document.createElement('div');
+                        opt.className = 'cp-opt' + (checked ? ' selected' : '');
+                        opt.setAttribute('role', 'option');
+                        var box = document.createElement('span');
+                        box.className = 'cp-check';
+                        var nm = document.createElement('span');
+                        nm.textContent = it.name;
+                        opt.appendChild(box);
+                        opt.appendChild(nm);
+                        opt.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            toggleStudent(it);
+                            renderStudentMenu();
+                            openMenu(studentMenu, studentInput);
+                        });
+                        studentMenu.appendChild(opt);
+                    });
+                }
+
+                function toggleStudent(it) {
+                    it.cb.checked = !it.cb.checked;
+                    renderSelected();
+                }
+
+                function renderSelected() {
+                    selectedEl.innerHTML = '';
+                    var any = items.some(function (it) { return it.cb.checked; });
+                    if (!any) return;
+                    items.forEach(function (it) {
+                        if (!it.cb.checked) return;
+                        var chip = document.createElement('span');
+                        chip.className = 'cp-chip';
+                        var nm = document.createElement('span');
+                        nm.textContent = it.name + (it.cls ? ' · ' + it.cls : '');
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.setAttribute('aria-label', 'Remove');
+                        btn.textContent = '✕';
+                        btn.addEventListener('click', function () {
+                            it.cb.checked = false;
+                            renderSelected();
+                            if (selectedClass) renderStudentMenu();
+                        });
+                        chip.appendChild(nm);
+                        chip.appendChild(btn);
+                        selectedEl.appendChild(chip);
+                    });
+                }
+
+                /* ── Events ── */
+                classInput.addEventListener('focus', function () {
+                    classInput.select();
+                    renderClassMenu();
+                    openMenu(classMenu, classInput);
+                    closeMenu(studentMenu, studentInput);
+                });
+                classInput.addEventListener('input', function () {
+                    if (classInput.value !== selectedClass) {
+                        selectedClass = '';
+                        studentInput.disabled = true;
+                        studentInput.value = '';
+                        if (hintEl) hintEl.textContent = 'Select a class first, then search students.';
+                    }
+                    renderClassMenu();
+                    openMenu(classMenu, classInput);
+                });
+                classInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') closeMenu(classMenu, classInput);
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        var first = classMenu.querySelector('.cp-opt');
+                        if (first) first.dispatchEvent(new MouseEvent('mousedown'));
+                    }
+                });
+
+                studentInput.addEventListener('focus', function () {
+                    if (studentInput.disabled) return;
+                    renderStudentMenu();
+                    openMenu(studentMenu, studentInput);
+                    closeMenu(classMenu, classInput);
+                });
+                studentInput.addEventListener('input', function () {
+                    renderStudentMenu();
+                    openMenu(studentMenu, studentInput);
+                });
+                studentInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') closeMenu(studentMenu, studentInput);
+                });
+
+                document.addEventListener('click', function (e) {
+                    var cc = document.getElementById('cp-class-combo');
+                    var sc = document.getElementById('cp-student-combo');
+                    if (cc && !cc.contains(e.target)) closeMenu(classMenu, classInput);
+                    if (sc && !sc.contains(e.target)) closeMenu(studentMenu, studentInput);
+                });
+
+                renderSelected();
+                if (hintEl) hintEl.textContent = 'Select a class first, then search students.';
+            })();
+            </script>
             {% endif %}
 
             {% for field in form.hidden_fields %}
@@ -279,218 +487,5 @@
             <button type="submit">Save</button>
         </form>
     </div>
-
-    {% if form.students %}
-    <script>
-    (function () {
-        var source = document.getElementById('id_students');
-        if (!source) return;
-
-        var checkboxes = [];
-        var items = []; // {id, name, cls, cb}
-
-        source.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
-            var labelEl = cb.closest('label');
-            var text = labelEl ? labelEl.textContent.trim() : cb.value;
-            var parts = text.split('—');
-            var name = (parts[0] || text).trim();
-            var cls = (parts[1] || '').trim() || 'No Class';
-            checkboxes.push(cb);
-            items.push({ id: cb.value, name: name, cls: cls, cb: cb });
-        });
-
-        // Unique sorted classes
-        var classes = [];
-        items.forEach(function (it) {
-            if (classes.indexOf(it.cls) === -1) classes.push(it.cls);
-        });
-        classes.sort();
-
-        var selectedClass = '';
-
-        var classInput  = document.getElementById('cp-class-input');
-        var classMenu   = document.getElementById('cp-class-menu');
-        var studentInput= document.getElementById('cp-student-input');
-        var studentMenu = document.getElementById('cp-student-menu');
-        var selectedEl  = document.getElementById('cp-selected');
-        var hintEl      = document.getElementById('cp-hint');
-
-        function openMenu(menu, input) {
-            menu.classList.add('open');
-            input.setAttribute('aria-expanded', 'true');
-        }
-        function closeMenu(menu, input) {
-            menu.classList.remove('open');
-            input.setAttribute('aria-expanded', 'false');
-        }
-
-        function findCb(id) {
-            return checkboxes.filter(function (c) { return c.value === String(id); })[0];
-        }
-
-        /* ── Class combobox ── */
-        function renderClassMenu() {
-            var q = classInput.value.toLowerCase().trim();
-            // If a class is already selected, show its name in input for filtering
-            var list = classes.filter(function (c) {
-                return !q || c.toLowerCase().indexOf(q) !== -1;
-            });
-            classMenu.innerHTML = '';
-            if (!list.length) {
-                classMenu.innerHTML = '<div class="cp-empty">No classes match.</div>';
-                return;
-            }
-            list.forEach(function (c) {
-                var opt = document.createElement('div');
-                opt.className = 'cp-opt' + (c === selectedClass ? ' selected' : '');
-                opt.setAttribute('role', 'option');
-                opt.innerHTML = '<span class="cp-check"></span><span></span>';
-                opt.children[1].textContent = c;
-                opt.addEventListener('mousedown', function (e) {
-                    e.preventDefault();
-                    selectClass(c);
-                });
-                classMenu.appendChild(opt);
-            });
-        }
-
-        function selectClass(c) {
-            selectedClass = c;
-            classInput.value = c;
-            closeMenu(classMenu, classInput);
-            studentInput.disabled = false;
-            studentInput.placeholder = 'Type student name…';
-            if (hintEl) hintEl.textContent = 'Type to search students in ' + c + '. Select one or more.';
-            renderStudentMenu();
-            renderSelected();
-            studentInput.focus();
-        }
-
-        /* ── Student combobox (multi-select) ── */
-        function classStudents() {
-            return items.filter(function (it) { return it.cls === selectedClass; });
-        }
-
-        function renderStudentMenu() {
-            if (!selectedClass) {
-                studentMenu.innerHTML = '<div class="cp-empty">Select a class first.</div>';
-                return;
-            }
-            var q = studentInput.value.toLowerCase().trim();
-            var list = classStudents().filter(function (it) {
-                return !q || it.name.toLowerCase().indexOf(q) !== -1;
-            });
-            studentMenu.innerHTML = '';
-            if (!list.length) {
-                studentMenu.innerHTML = '<div class="cp-empty">No students match.</div>';
-                return;
-            }
-            list.forEach(function (it) {
-                var checked = it.cb.checked;
-                var opt = document.createElement('div');
-                opt.className = 'cp-opt' + (checked ? ' selected' : '');
-                opt.setAttribute('role', 'option');
-                var box = document.createElement('span');
-                box.className = 'cp-check';
-                var nm = document.createElement('span');
-                nm.textContent = it.name;
-                opt.appendChild(box);
-                opt.appendChild(nm);
-                opt.addEventListener('mousedown', function (e) {
-                    e.preventDefault();
-                    toggleStudent(it);
-                    // keep menu open for multi-select; refresh list
-                    renderStudentMenu();
-                    openMenu(studentMenu, studentInput);
-                });
-                studentMenu.appendChild(opt);
-            });
-        }
-
-        function toggleStudent(it) {
-            it.cb.checked = !it.cb.checked;
-            renderSelected();
-        }
-
-        function renderSelected() {
-            selectedEl.innerHTML = '';
-            var any = items.some(function (it) { return it.cb.checked; });
-            if (!any) return;
-            items.forEach(function (it) {
-                if (!it.cb.checked) return;
-                var chip = document.createElement('span');
-                chip.className = 'cp-chip';
-                var nm = document.createElement('span');
-                nm.textContent = it.name + (it.cls ? ' · ' + it.cls : '');
-                var btn = document.createElement('button');
-                btn.type = 'button';
-                btn.setAttribute('aria-label', 'Remove');
-                btn.textContent = '✕';
-                btn.addEventListener('click', function () {
-                    it.cb.checked = false;
-                    renderSelected();
-                    if (selectedClass) renderStudentMenu();
-                });
-                chip.appendChild(nm);
-                chip.appendChild(btn);
-                selectedEl.appendChild(chip);
-            });
-        }
-
-        /* ── Events ── */
-        classInput.addEventListener('focus', function () {
-            classInput.select();
-            renderClassMenu();
-            openMenu(classMenu, classInput);
-            closeMenu(studentMenu, studentInput);
-        });
-        classInput.addEventListener('input', function () {
-            // typing clears previous selection until a class is picked again
-            if (classInput.value !== selectedClass) {
-                selectedClass = '';
-                studentInput.disabled = true;
-                studentInput.value = '';
-                if (hintEl) hintEl.textContent = 'Select a class first, then search students.';
-            }
-            renderClassMenu();
-            openMenu(classMenu, classInput);
-        });
-        classInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') closeMenu(classMenu, classInput);
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                var first = classMenu.querySelector('.cp-opt');
-                if (first) first.dispatchEvent(new MouseEvent('mousedown'));
-            }
-        });
-
-        studentInput.addEventListener('focus', function () {
-            if (studentInput.disabled) return;
-            renderStudentMenu();
-            openMenu(studentMenu, studentInput);
-            closeMenu(classMenu, classInput);
-        });
-        studentInput.addEventListener('input', function () {
-            renderStudentMenu();
-            openMenu(studentMenu, studentInput);
-        });
-        studentInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') closeMenu(studentMenu, studentInput);
-        });
-
-        document.addEventListener('click', function (e) {
-            if (!document.getElementById('cp-class-combo').contains(e.target)) {
-                closeMenu(classMenu, classInput);
-            }
-            if (!document.getElementById('cp-student-combo').contains(e.target)) {
-                closeMenu(studentMenu, studentInput);
-            }
-        });
-
-        renderSelected();
-        if (hintEl) hintEl.textContent = 'Select a class first, then search students.';
-    })();
-    </script>
-    {% endif %}
 </body>
 </html>

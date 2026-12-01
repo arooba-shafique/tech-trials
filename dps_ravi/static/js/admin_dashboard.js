@@ -1134,6 +1134,19 @@ var fname = (title).replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '_') + '.pdf
         onScroll();
     }
 
+    function runInjectedScripts(root) {
+        if (!root) return;
+        root.querySelectorAll('script').forEach(function (old) {
+            var s = document.createElement('script');
+            if (old.src) {
+                s.src = old.src;
+            } else {
+                s.textContent = old.textContent;
+            }
+            old.parentNode.replaceChild(s, old);
+        });
+    }
+
     window.openDrawer = function (url, title) {
         var overlay = document.getElementById('drawer-overlay');
         var drawer  = document.getElementById('drawer');
@@ -1175,10 +1188,12 @@ var fname = (title).replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '_') + '.pdf
                         }
                     });
                     body.innerHTML = container.innerHTML;
+                    runInjectedScripts(body);
                 } else {
                     var form = doc.querySelector('form');
                     if (form) {
                         body.innerHTML = form.outerHTML;
+                        runInjectedScripts(body);
                     } else {
                         body.innerHTML = '<p style="color:#dc2626;padding:20px;">Could not load content.</p>';
                     }
@@ -1369,6 +1384,7 @@ var fname = (title).replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '_') + '.pdf
                                 var drawerBody = document.getElementById('drawer-body');
                                 if (container && drawerBody) {
                                     drawerBody.innerHTML = container.innerHTML;
+                                    runInjectedScripts(drawerBody);
                                     attachFormHandler(drawerBody, originalUrl);
                                     drawerBody.scrollTop = 0;
                                     showToast('Uploaded successfully!');
@@ -1434,6 +1450,7 @@ var fname = (title).replace(/[^a-zA-Z0-9 _-]/g, '').replace(/\s+/g, '_') + '.pdf
                     if (hasErrors || form2) {
                         var drawerBody = document.getElementById('drawer-body');
                         drawerBody.innerHTML = form2 ? form2.outerHTML : xhr.responseText;
+                        runInjectedScripts(drawerBody);
                         attachFormHandler(drawerBody, originalUrl);
                         drawerBody.scrollTop = 0;
                     } else {
