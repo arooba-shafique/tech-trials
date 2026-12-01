@@ -37,23 +37,63 @@ var titles = {
     'left-employees':   'Left Employees'
 };
 
-function showSection(name, el) {
+var VALID_SECTIONS = ['students','idcards','staff','parents','classes','subjects','assignments','timetable','exams',
+    'results','dashboard','salary-config','salary-sheet','salary-slips','hr-attendance','credentials','left-employees',
+    'manage-admins'];
+
+function sectionUrl(name) {
+    return name === 'dashboard' ? '/admin-console/' : '/admin-console/?section=' + name;
+}
+
+function sectionFromUrl() {
+    var s = new URLSearchParams(window.location.search).get('section') || 'dashboard';
+    return VALID_SECTIONS.indexOf(s) === -1 ? 'dashboard' : s;
+}
+
+function rememberSection(name) {
+    try { sessionStorage.setItem('adminSection', name); } catch (e) { /* storage blocked */ }
+}
+
+function lastSection() {
+    try { return sessionStorage.getItem('adminSection') || ''; } catch (e) { return ''; }
+}
+
+function navItemFor(name) {
+    return document.querySelector('.nav-item[onclick*="\'' + name + '\'"]');
+}
+
+function showSection(name, el, skipHistory) {
+    var target = document.getElementById('section-' + name);
+    if (!target) return;
     document.querySelectorAll('.section').forEach(function (s) { s.classList.remove('active'); });
     document.querySelectorAll('.nav-item').forEach(function (n) { n.classList.remove('active'); });
-    document.getElementById('section-' + name).classList.add('active');
+    target.classList.add('active');
     if (el) el.classList.add('active');
     document.getElementById('pageTitle').textContent = titles[name] || name;
-    if (name === 'dashboard') {
-        history.pushState(null, '', '/admin-console/');
-    } else {
-        history.pushState(null, '', '/admin-console/?section=' + name);
-    }
+    if (!skipHistory) history.pushState(null, '', sectionUrl(name));
+    rememberSection(name);
     if (window.innerWidth <= 768) {
         document.querySelector('.sidebar').classList.remove('show');
         var ov = document.getElementById('sidebarOverlay');
         if (ov) ov.classList.remove('show');
     }
 }
+
+/* Keep the address bar in sync with the open section, so a reload (or a redirect
+   after a form submit) lands back on the same page. */
+function restoreSection(name) {
+    if (VALID_SECTIONS.indexOf(name) === -1) name = 'dashboard';
+    if (!document.getElementById('section-' + name)) return;  /* not shown for this role */
+    showSection(name, navItemFor(name), true);
+    if (window.location.pathname + window.location.search !== sectionUrl(name)) {
+        history.replaceState(null, '', sectionUrl(name));
+    }
+}
+
+window.addEventListener('popstate', function () {
+    var name = sectionFromUrl();
+    showSection(name, navItemFor(name), true);
+});
 
 function toggleSidebar() {
     document.querySelector('.sidebar').classList.toggle('show');
@@ -67,25 +107,20 @@ function toggleSidebar() {
 window.addEventListener('load', function () {
     var toast = document.getElementById('toast-msg');
 
-    // Priority: URL param > toast data-section
+    // Priority: URL param > toast data-section > last section used in this tab
+    var urlSection = new URLSearchParams(window.location.search).get('section');
     var section = '';
-    var urlParams = new URLSearchParams(window.location.search);
-    var urlSection = urlParams.get('section');
-    var valid   = ['students','idcards','staff','parents','classes','subjects','assignments','timetable','exams','results','dashboard','salary-config','salary-sheet','salary-slips','hr-attendance','credentials','left-employees'];
 
-    if (urlSection && valid.indexOf(urlSection) !== -1) {
+    if (urlSection && VALID_SECTIONS.indexOf(urlSection) !== -1) {
         section = urlSection;
     } else if (toast) {
-        var rawTags = (toast.dataset.section || '').trim();
-        var parts   = rawTags.split(/\s+/);
+        var parts = (toast.dataset.section || '').trim().split(/\s+/);
         section = parts[parts.length - 1];
-        if (valid.indexOf(section) === -1) section = 'dashboard';
+        if (VALID_SECTIONS.indexOf(section) === -1) section = '';
     }
+    if (!section) section = lastSection();
 
-    if (section) {
-        var navEl = document.querySelector('.nav-item[onclick*="\'' + section + '\'"]');
-        if (navEl) showSection(section, navEl);
-    }
+    if (section && VALID_SECTIONS.indexOf(section) !== -1) restoreSection(section);
 
     if (toast) {
         toast.style.display = 'flex';
