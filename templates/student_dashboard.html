@@ -685,43 +685,48 @@ tbody tr:hover td{background:#f8fbfe}
         <p style="font-size:13px;color:var(--text-muted);margin-top:3px">Subject-wise attendance record for this academic session</p>
       </div>
 
-      <!-- Subject-wise summary -->
-      <div class="stat-grid" style="margin-bottom:20px">
-        {% for s in subject_attendance %}
-        <div class="stat-card {% if s.pct >= 75 %}green{% elif s.pct >= 60 %}amber{% else %}rose{% endif %}">
-          <div class="stat-icon" style="background:rgba(13,148,136,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          </div>
-          <div class="stat-info">
-            <p>{{ s.name }}</p>
-            <h3 style="color:{% if s.pct >= 75 %}var(--green){% elif s.pct >= 60 %}var(--amber){% else %}var(--rose){% endif %}">{{ s.pct }}%</h3>
-            <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
-              <div class="prog-bar"><div class="prog-fill" style="width:{{ s.pct }}%;background:{% if s.pct >= 75 %}var(--green){% elif s.pct >= 60 %}var(--amber){% else %}var(--rose){% endif %}"></div></div>
-            </div>
-            <div style="display:flex;gap:10px;margin-top:6px;font-size:11px;font-weight:600">
-              <span style="color:var(--green)">{{ s.present }}P</span>
-              <span style="color:var(--rose)">{{ s.absent }}A</span>
-              <span style="color:var(--amber)">{{ s.leave }}L</span>
-            </div>
-          </div>
+      <!-- Subject-wise attendance table -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head">
+          <div class="card-title"><div class="card-dot" style="background:#2563eb"></div>Subject-wise Attendance</div>
         </div>
-        {% empty %}
-        <div class="stat-card" style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text-muted);font-size:13px">No attendance has been marked yet.</div>
-        {% endfor %}
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Subject</th><th>Present</th><th>Absent</th><th>Leave</th><th>Attendance</th></tr></thead>
+            <tbody>
+              {% for s in subject_attendance %}
+              <tr>
+                <td style="font-weight:600;color:var(--text-primary)">{{ s.name }}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:#16a34a;font-weight:700">{{ s.present }}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:#e11d48;font-weight:700">{{ s.absent }}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:#d97706;font-weight:700">{{ s.leave }}</td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px;min-width:140px">
+                    <div class="prog-bar" style="height:8px;flex:1"><div class="prog-fill" style="width:{{ s.pct }}%;background:{% if s.pct >= 75 %}#16a34a{% elif s.pct >= 60 %}#d97706{% else %}#e11d48{% endif %}"></div></div>
+                    <div style="font-size:12px;font-weight:800;font-family:'JetBrains Mono',monospace;color:{% if s.pct >= 75 %}#16a34a{% elif s.pct >= 60 %}#d97706{% else %}#e11d48{% endif %};min-width:38px;text-align:right">{{ s.pct }}%</div>
+                  </div>
+                </td>
+              </tr>
+              {% empty %}<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:28px">No subject attendance recorded yet.</td></tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div class="filter-pills">
+      <!-- Filter pills above Attendance History -->
+      <div class="filter-pills" style="margin-bottom:8px">
         <button class="fpill active" onclick="attSubject('all',this)">All Subjects</button>
         {% for s in subject_attendance %}
         <button class="fpill" onclick="attSubject('{{ s.id }}',this)">{{ s.name }}</button>
         {% endfor %}
       </div>
-      <div class="filter-pills" style="margin-top:-12px">
+      <div class="filter-pills" style="margin-bottom:16px">
         <button class="fpill active" onclick="attStatus('all',this)">All</button>
         <button class="fpill" onclick="attStatus('present',this)">Present</button>
         <button class="fpill" onclick="attStatus('absent',this)">Absent</button>
         <button class="fpill" onclick="attStatus('leave',this)">Leave</button>
       </div>
+
       <div class="card">
         <div class="card-head">
           <div class="card-title"><div class="card-dot" style="background:var(--green)"></div>Attendance History</div>
@@ -729,13 +734,12 @@ tbody tr:hover td{background:#f8fbfe}
         </div>
         <div class="table-scroll">
           <table>
-            <thead><tr><th>Date</th><th>Subject</th><th>Teacher</th><th>Status</th></tr></thead>
+            <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
             <tbody id="att-tbody">
               {% for record in attendance_records %}
               <tr class="att-row" data-status="{{ record.status }}" data-subject="{{ record.subject_id }}">
-                <td style="font-size:12px;font-weight:600">{{ record.date }}</td>
+                <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-muted)">{{ record.date }}</td>
                 <td style="font-weight:600">{{ record.subject.name }}</td>
-                <td style="color:var(--text-secondary)">{{ record.marked_by.full_name|default:"—" }}</td>
                 <td>
                   {% if record.status == 'present' %}<span class="badge badge-green">Present</span>
                   {% elif record.status == 'absent' %}<span class="badge badge-rose">Absent</span>
@@ -743,7 +747,7 @@ tbody tr:hover td{background:#f8fbfe}
                 </td>
               </tr>
               {% empty %}
-              <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:36px">No records found.</td></tr>
+              <tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:36px">No records found.</td></tr>
               {% endfor %}
             </tbody>
           </table>
