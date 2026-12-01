@@ -803,6 +803,8 @@ function showSection(name, btn) {
   window.scrollTo({top:0,behavior:'smooth'});
   // close sidebar on mobile after nav
   if(window.innerWidth <= 768) closeSidebar();
+  var url = name === 'overview' ? window.location.pathname : window.location.pathname + '?tab=' + name;
+  if (window.location.pathname + window.location.search !== url) history.replaceState(null, '', url);
 }
 
 // ─── Sidebar mobile ───
@@ -904,7 +906,6 @@ window.addEventListener('load', function(){
     var map = {overview:0, profile:1, timetable:2, attendance:3, hometasks:4};
     var idx = map[tab];
     if(idx !== undefined) showSection(tab, navItems[idx]);
-    history.replaceState(null, '', window.location.pathname);
   }
 })();
 </script>

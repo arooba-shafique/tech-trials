@@ -1011,6 +1011,8 @@ function showPage(n,t){
   window.scrollTo({top:0,behavior:'smooth'});
   applyChildFilter(activeChildId);
   closeSidebar();
+  var url=n==='overview'?window.location.pathname:window.location.pathname+'?tab='+n;
+  if(window.location.pathname+window.location.search!==url)history.replaceState(null,'',url);
 }
 
 /* ── ACTIVE CHILD STATE ── */
@@ -1189,7 +1191,6 @@ document.addEventListener('click',function(){
     var pageMap = {overview:0,children:1,results:2,attendance:3,hometasks:4,timetable:5};
     var idx = pageMap[tab];
     if(idx !== undefined) showPage(tab, tabs[idx]);
-    history.replaceState(null,'',window.location.pathname);
   }
 })();
 

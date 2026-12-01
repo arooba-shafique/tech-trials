@@ -1099,6 +1099,8 @@ function showPage(n,t){
   if(t)t.classList.add('active');
   var tt=document.getElementById('topbar-title');if(tt)tt.textContent=pageTitles[n]||'Dashboard';
   window.scrollTo({top:0,behavior:'smooth'});
+  var url=n==='overview'?window.location.pathname:window.location.pathname+'?tab='+n;
+  if(window.location.pathname+window.location.search!==url)history.replaceState(null,'',url);
 }
 function switchCls(id,btn){
   document.querySelectorAll('.cls-panel').forEach(function(p){p.classList.remove('active')});
@@ -1284,7 +1286,6 @@ function ttFilterDay(day,btn){
     var pageMap={'overview':0,'class-mgmt':1,'exams-marks':2,'attendance':3,'timetable':4};
     var idx=pageMap[tab];
     if(idx!==undefined){showPage(tab,tabs[idx]);}
-    history.replaceState(null,'',window.location.pathname);
   }
 })();
 </script>

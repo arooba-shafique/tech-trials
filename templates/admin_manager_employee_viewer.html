@@ -352,6 +352,8 @@
         if (navEl) navEl.classList.add('active');
         var title = document.getElementById('pageTitle');
         if (title) title.textContent = navEl ? navEl.textContent.trim() : 'Dashboard';
+        var url = id === 'dashboard' ? window.location.pathname : window.location.pathname + '?section=' + id;
+        if (window.location.pathname + window.location.search !== url) history.replaceState(null, '', url);
     }
     function toggleSidebar() {
         document.querySelector('.sidebar').classList.toggle('show');
