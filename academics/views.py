@@ -1863,7 +1863,11 @@ def teacher_password_reset(request):
             return redirect('/teacher/login/?msg=reset_sent')
         return redirect('/teacher/login/?msg=mail_error')
 
-    return render(request, 'password_reset.html')
+    return render(request, 'password_reset.html', {
+        'back_url': '/teacher/login/',
+        'back_label': 'Back to Teacher Login',
+        'role_name': 'Teacher',
+    })
 from django.contrib.auth import logout
 @require_POST
 def teacher_logout(request):
