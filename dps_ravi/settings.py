@@ -152,6 +152,9 @@ EMAIL_SSL_PORT = int(os.environ.get('EMAIL_SSL_PORT', '465'))
 EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'yes')
 # Optional: Resend HTTP API (recommended on Vercel — set RESEND_API_KEY in project env)
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
+# Sender address for Resend. Must be on a domain verified in Resend, or the
+# shared test address onboarding@resend.dev. Do NOT reuse the Gmail address here.
+RESEND_FROM_EMAIL = os.environ.get('RESEND_FROM_EMAIL', 'onboarding@resend.dev')
 
 LOGIN_URL = 'teacher_login'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

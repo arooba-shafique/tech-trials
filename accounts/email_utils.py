@@ -34,7 +34,7 @@ def send_password_reset_email(subject: str, message: str, recipient: str) -> tup
 
 
 def _send_via_resend(subject: str, message: str, recipient: str, api_key: str) -> tuple[bool, str | None]:
-    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None) or 'onboarding@resend.dev'
+    from_email = getattr(settings, 'RESEND_FROM_EMAIL', None) or 'onboarding@resend.dev'
     # Resend requires "Name <email>" form for from when using custom domains;
     # plain address works for resend.dev test domain.
     payload = {
@@ -53,7 +53,7 @@ def _send_via_resend(subject: str, message: str, recipient: str, api_key: str) -
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=getattr(settings, 'EMAIL_TIMEOUT', 20)) as resp:
             if 200 <= resp.status < 300:
                 return True, None
             body = resp.read().decode("utf-8", errors="replace")

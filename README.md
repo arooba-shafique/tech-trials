@@ -314,7 +314,9 @@ The link is public while the tunnel runs and changes every time. Stop the tunnel
 | `CSRF_EXTRA_ORIGINS` | — | **New.** Extra trusted origins, e.g. `https://*.trycloudflare.com` |
 | `AI_GPU_SERVER_URL` | `http://127.0.0.1:8001` | **New.** Where Django finds the GPU face server |
 | `AI_GPU_WS_URL` | derived (`ws://127.0.0.1:8001/ws/live`) | **New.** GPU server WebSocket for live frames |
-| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | — | Password-reset email |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS` | — | Password-reset email (SMTP; blocked on Vercel — use Resend instead) |
+| `RESEND_API_KEY` | — | Password-reset email via Resend HTTP API (recommended on Vercel) |
+| `RESEND_FROM_EMAIL` | `onboarding@resend.dev` | Sender address for Resend (must be a verified domain or the shared test address) |
 
 ### GPU server (`gpu_server/face_engine.py`)
 | Variable | Default | Purpose |
