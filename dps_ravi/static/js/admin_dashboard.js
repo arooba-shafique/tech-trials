@@ -37,16 +37,20 @@ var titles = {
     'left-employees':   'Left Employees'
 };
 
-function showSection(name, el) {
+function showSection(name, el, skipHistory) {
+    var target = document.getElementById('section-' + name);
+    if (!target) return;
     document.querySelectorAll('.section').forEach(function (s) { s.classList.remove('active'); });
     document.querySelectorAll('.nav-item').forEach(function (n) { n.classList.remove('active'); });
-    document.getElementById('section-' + name).classList.add('active');
+    target.classList.add('active');
     if (el) el.classList.add('active');
     document.getElementById('pageTitle').textContent = titles[name] || name;
-    if (name === 'dashboard') {
-        history.pushState(null, '', '/admin-console/');
-    } else {
-        history.pushState(null, '', '/admin-console/?section=' + name);
+    if (!skipHistory) {
+        if (name === 'dashboard') {
+            history.pushState(null, '', '/admin-console/');
+        } else {
+            history.pushState(null, '', '/admin-console/?section=' + name);
+        }
     }
     if (window.innerWidth <= 768) {
         document.querySelector('.sidebar').classList.remove('show');
@@ -82,9 +86,20 @@ window.addEventListener('load', function () {
         if (valid.indexOf(section) === -1) section = 'dashboard';
     }
 
+    /* server already rendered the section from ?section= (or the form's referer);
+       fall back to whatever is marked active so the URL matches what is on screen */
+    if (!section) {
+        var activeEl = document.querySelector('.section.active');
+        if (activeEl && activeEl.id.indexOf('section-') === 0) section = activeEl.id.replace('section-', '');
+    }
+
     if (section) {
         var navEl = document.querySelector('.nav-item[onclick*="\'' + section + '\'"]');
-        if (navEl) showSection(section, navEl);
+        showSection(section, navEl, true);
+        var want = section === 'dashboard' ? '/admin-console/' : '/admin-console/?section=' + section;
+        if (window.location.pathname + window.location.search !== want) {
+            history.replaceState(null, '', want);
+        }
     }
 
     if (toast) {

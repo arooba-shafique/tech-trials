@@ -42,32 +42,32 @@
 
     <nav class="sidebar-nav">
         <div class="nav-label">Overview</div>
-        <a class="nav-item active" href="#" onclick="showSection('dashboard',this);return false;">
+        <a class="nav-item{% if active_section == 'dashboard' %} active{% endif %}" href="#" onclick="showSection('dashboard',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
             Dashboard
         </a>
 
         <div class="nav-label">People</div>
-        <a class="nav-item" href="#" onclick="showSection('students',this);return false;">
+        <a class="nav-item{% if active_section == 'students' %} active{% endif %}" href="#" onclick="showSection('students',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             Students
         </a>
-        <a class="nav-item" href="#" onclick="showSection('staff',this);return false;">
+        <a class="nav-item{% if active_section == 'staff' %} active{% endif %}" href="#" onclick="showSection('staff',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             Staff
         </a>
-        <a class="nav-item" href="#" onclick="showSection('parents',this);return false;">
+        <a class="nav-item{% if active_section == 'parents' %} active{% endif %}" href="#" onclick="showSection('parents',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             Parents
         </a>
-        <a class="nav-item" href="#" onclick="showSection('left-employees',this);return false;" style="position:relative;">
+        <a class="nav-item{% if active_section == 'left-employees' %} active{% endif %}" href="#" onclick="showSection('left-employees',this);return false;" style="position:relative;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
             Left Employees
             {% if pending_clearance_alerts %}
             <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:#dc2626;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;min-width:18px;text-align:center;">{{ pending_clearance_alerts|length }}</span>
             {% endif %}
         </a>
-       <a class="nav-item" href="#" onclick="showSection('manage-admins', this); return false;">
+       <a class="nav-item{% if active_section == 'manage-admins' %} active{% endif %}" href="#" onclick="showSection('manage-admins', this); return false;">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
         <circle cx="12" cy="7" r="4"/>
@@ -76,33 +76,33 @@
 </a>
 
         <div class="nav-label">Academics</div>
-        <a class="nav-item" href="#" onclick="showSection('classes',this);return false;">
+        <a class="nav-item{% if active_section == 'classes' %} active{% endif %}" href="#" onclick="showSection('classes',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
             Classes
         </a>
-        <a class="nav-item" href="#" onclick="showSection('subjects',this);return false;">
+        <a class="nav-item{% if active_section == 'subjects' %} active{% endif %}" href="#" onclick="showSection('subjects',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             Subjects
         </a>
-        <a class="nav-item" href="#" onclick="showSection('assignments',this);return false;">
+        <a class="nav-item{% if active_section == 'assignments' %} active{% endif %}" href="#" onclick="showSection('assignments',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
             Staff Assignments
         </a>
-        <a class="nav-item" href="#" onclick="showSection('timetable',this);return false;">
+        <a class="nav-item{% if active_section == 'timetable' %} active{% endif %}" href="#" onclick="showSection('timetable',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
             Timetable
         </a>
 
         <div class="nav-label">View Only</div>
-        <a class="nav-item" href="#" onclick="showSection('exams',this);return false;">
+        <a class="nav-item{% if active_section == 'exams' %} active{% endif %}" href="#" onclick="showSection('exams',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             Exams
         </a>
-        <a class="nav-item" href="#" onclick="showSection('results',this);return false;">
+        <a class="nav-item{% if active_section == 'results' %} active{% endif %}" href="#" onclick="showSection('results',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             Grades &amp; Results
         </a>
-        <a class="nav-item" href="#" onclick="showSection('attendance',this);return false;">
+        <a class="nav-item{% if active_section == 'attendance' %} active{% endif %}" href="#" onclick="showSection('attendance',this);return false;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
             Attendance
         </a>
@@ -123,7 +123,7 @@
 ══════════════════════════════════════════ -->
 <main class="main">
     <header class="topbar">
-        <h1 id="pageTitle">Dashboard</h1>
+        <h1 id="pageTitle">{{ page_title }}</h1>
         <div class="topbar-right">
             <span id="topDate"></span>
             <div style="position:relative;">
@@ -212,7 +212,7 @@
         {% endif %}
 
         <!-- ═══════════ DASHBOARD ═══════════ -->
-        <div id="section-dashboard" class="section active">
+        <div id="section-dashboard" class="section{% if active_section == 'dashboard' %} active{% endif %}">
             <p style="color:var(--text-secondary);font-size:14px;margin-bottom:20px;">Welcome back, Admin. Here's a quick overview.</p>
             <div class="stat-grid">
                 <div class="stat-card">
@@ -258,7 +258,7 @@
         </div>
 
         <!-- ═══════════ STUDENTS ═══════════ -->
-        <div id="section-students" class="section">
+        <div id="section-students" class="section{% if active_section == 'students' %} active{% endif %}">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
                 <h2 style="font-size:15px;font-weight:700;">Students (<span id="stuCount">{{ students|length }}</span>)</h2>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -386,7 +386,7 @@
         </script>
 
         <!-- ═══════════ STAFF ═══════════ -->
-        <div id="section-staff" class="section">
+        <div id="section-staff" class="section{% if active_section == 'staff' %} active{% endif %}">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
                 <h2 style="font-size:15px;font-weight:700;">All Staff</h2>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -471,7 +471,7 @@
         </div>
 
         <!-- ═══════════ PARENTS ═══════════ -->
-        <div id="section-parents" class="section">
+        <div id="section-parents" class="section{% if active_section == 'parents' %} active{% endif %}">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
                 <h2 style="font-size:15px;font-weight:700;">All Parents</h2>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -523,7 +523,7 @@
         </div>
 
         <!-- ═══════════ LEFT EMPLOYEES ═══════════ -->
-        <div id="section-left-employees" class="section">
+        <div id="section-left-employees" class="section{% if active_section == 'left-employees' %} active{% endif %}">
             <div class="stat-grid">
                 <div class="stat-card">
                     <div class="stat-icon" style="background:#fef2f2;">
@@ -698,7 +698,7 @@
         </div>
 
         <!-- ═══════════ CLASSES ═══════════ -->
-        <div id="section-classes" class="section">
+        <div id="section-classes" class="section{% if active_section == 'classes' %} active{% endif %}">
             <div class="table-card">
                 <div class="table-card-header">
                     <h2>Classes</h2>
@@ -727,7 +727,7 @@
         </div>
 
         <!-- ═══════════ SUBJECTS ═══════════ -->
-        <div id="section-subjects" class="section">
+        <div id="section-subjects" class="section{% if active_section == 'subjects' %} active{% endif %}">
             <div class="table-card">
                 <div class="table-card-header">
                     <h2>Subjects</h2>
@@ -754,7 +754,7 @@
         </div>
 
         <!-- ═══════════ STAFF ASSIGNMENTS ═══════════ -->
-        <div id="section-assignments" class="section">
+        <div id="section-assignments" class="section{% if active_section == 'assignments' %} active{% endif %}">
             <div class="table-card">
                 <div class="table-card-header">
                     <h2>Staff Subject Assignments</h2>
@@ -783,7 +783,7 @@
         </div>
 
         <!-- ═══════════ TIMETABLE ═══════════ -->
-        <div id="section-timetable" class="section">
+        <div id="section-timetable" class="section{% if active_section == 'timetable' %} active{% endif %}">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:20px;">
                 <h2 style="font-size:15px;font-weight:700;">Timetable</h2>
                 <button onclick="tt2ClearAll()" class="btn btn-ghost" style="padding:7px 14px;font-size:12px;font-weight:700;border:none;cursor:pointer;">🗑 Clear All</button>
@@ -922,7 +922,7 @@
         </div><!-- end #section-timetable -->
 
         <!-- ═══════════ EXAMS ═══════════ -->
-        <div id="section-exams" class="section">
+        <div id="section-exams" class="section{% if active_section == 'exams' %} active{% endif %}">
             <div class="exam-filter-wrap" style="background:var(--white);border-radius:10px;padding:14px 18px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,.05);display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                     <span style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-right:4px;">Type:</span>
@@ -967,7 +967,7 @@
         </div>
 
         <!-- ═══════════ RESULTS ═══════════ -->
-        <div id="section-results" class="section">
+        <div id="section-results" class="section{% if active_section == 'results' %} active{% endif %}">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:8px;">
                 <h2 style="font-size:15px;font-weight:700;">Grades &amp; Results</h2>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -1035,7 +1035,7 @@
         </div>
 
         <!-- ═══════════ ATTENDANCE ═══════════ -->
-        <div id="section-attendance" class="section">
+        <div id="section-attendance" class="section{% if active_section == 'attendance' %} active{% endif %}">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:8px;">
                 <h2 style="font-size:15px;font-weight:700;">Attendance</h2>
                 <span style="font-size:12px;color:var(--text-muted);font-weight:500;">View Only — managed by teachers</span>
@@ -1090,7 +1090,7 @@
             {% if not attendance %}<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:48px;background:var(--white);border-radius:12px;">No attendance records found.</div>{% endif %}
         </div>
 <!-- ═══════════ MANAGE ADMINS ═══════════ -->
-<div id="section-manage-admins" class="section">
+<div id="section-manage-admins" class="section{% if active_section == 'manage-admins' %} active{% endif %}">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
         <h2 style="font-size:15px;font-weight:700;">Manage Admins</h2>
         <a href="{% url 'manage_admins' %}" class="btn btn-blue">

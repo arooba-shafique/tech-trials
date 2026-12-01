@@ -1,3 +1,5 @@
+import re
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.db import transaction
@@ -561,6 +563,28 @@ def admin_dashboard(request):
         except Exception as e:
             import traceback
             traceback.print_exc()
+
+    # Render the section named in the URL up front, so a reload paints that page
+    # directly instead of flashing the dashboard and switching afterwards.
+    console_titles = {
+        'dashboard': 'Dashboard', 'students': 'Students', 'idcards': 'Student ID Cards',
+        'staff': 'Staff', 'parents': 'Parents', 'classes': 'Classes', 'subjects': 'Subjects',
+        'assignments': 'Staff Assignments', 'timetable': 'Timetable', 'exams': 'Exams',
+        'results': 'Grades & Results', 'salary-config': 'Salary Configuration',
+        'salary-sheet': 'Salary Sheet', 'salary-slips': 'Salary Slips',
+        'hr-attendance': 'Monthly Attendance', 'credentials': 'Credentials Generator',
+        'left-employees': 'Left Employees', 'manage-admins': 'Manage Admins',
+    }
+    active_section = request.GET.get('section')
+    if not active_section:
+        # Forms redirect back to bare /admin-console/; keep the section of the page
+        # the form was submitted from instead of snapping to the dashboard.
+        match = re.search(r'[?&]section=([\w-]+)', request.META.get('HTTP_REFERER', ''))
+        active_section = match.group(1) if match else 'dashboard'
+    if active_section not in console_titles:
+        active_section = 'dashboard'
+    context['active_section'] = active_section
+    context['page_title'] = console_titles[active_section]
 
     template = 'admin_manager_dashboard.html' if role == 'admin_manager' else 'admin_dashboard.html'
     return render(request, template, context)
