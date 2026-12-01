@@ -1102,16 +1102,27 @@ function showPage(n,t){
   var url=n==='overview'?window.location.pathname:window.location.pathname+'?tab='+n;
   if(window.location.pathname+window.location.search!==url)history.replaceState(null,'',url);
 }
+function clsUrl(cId,cd){
+  var q=new URLSearchParams(window.location.search);
+  q.set('tab','class-mgmt');
+  if(cId)q.set('cls',cId);
+  if(cd)q.set('cd',cd);
+  var url=window.location.pathname+'?'+q.toString();
+  if(window.location.pathname+window.location.search!==url)history.replaceState(null,'',url);
+}
 function switchCls(id,btn){
   document.querySelectorAll('.cls-panel').forEach(function(p){p.classList.remove('active')});
   document.querySelectorAll('.cls-pill').forEach(function(b){b.classList.remove('active')});
   var p=document.getElementById(id);if(p)p.classList.add('active');btn.classList.add('active');
+  var cid=String(id).replace(/^cls-/,'');
+  clsUrl(cid,(new URLSearchParams(window.location.search)).get('cd')||'attendance');
 }
 function switchCd(cId,tab,btn){
   var panel=document.getElementById('cls-'+cId);
   panel.querySelectorAll('.cd-panel').forEach(function(p){p.classList.remove('active')});
   btn.closest('.cd-tabs').querySelectorAll('.cd-tab').forEach(function(b){b.classList.remove('active')});
   var tp=document.getElementById(cId+'-'+tab);if(tp)tp.classList.add('active');btn.classList.add('active');
+  clsUrl(cId,tab);
 }
 function openTaskInMgmt(classId,taskId,title,desc,dueDate,subjId){
   var tabs=document.querySelectorAll('.nav-tab');showPage('class-mgmt',tabs[1]);
@@ -1286,6 +1297,13 @@ function ttFilterDay(day,btn){
     var pageMap={'overview':0,'class-mgmt':1,'exams-marks':2,'attendance':3,'timetable':4};
     var idx=pageMap[tab];
     if(idx!==undefined){showPage(tab,tabs[idx]);}
+  }
+  var clsId=params.get('cls');
+  if(clsId){
+    var pill=document.getElementById('cls-pill-'+clsId);
+    if(pill)switchCls('cls-'+clsId,pill);
+    var cd=params.get('cd');
+    if(cd){var ct=document.getElementById('cd-tab-'+clsId+'-'+cd);if(ct)switchCd(clsId,cd,ct);}
   }
 })();
 </script>

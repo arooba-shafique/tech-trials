@@ -1466,7 +1466,7 @@ def teacher_add_hometask(request):
             attachment    = request.FILES.get('attachment'),
         )
         messages.success(request, 'Task uploaded successfully.', extra_tags='hometasks')
-        return redirect('teacher_dashboard')
+        return redirect(f'/teacher_dashboard/?tab=class-mgmt&cls={cls.id}&cd=tasks')
     return redirect('teacher_dashboard')
 
 
@@ -1481,17 +1481,18 @@ def teacher_edit_hometask(request, pk):
             task.attachment = request.FILES['attachment']
         task.save()
         messages.success(request, 'Task updated.', extra_tags='hometasks')
-        return redirect('teacher_dashboard')
+        return redirect(f'/teacher_dashboard/?tab=class-mgmt&cls={task.assigned_class_id}&cd=tasks')
     return render(request, 'teacher_edit_hometask.html', {'task': task})
 
 
 def teacher_delete_hometask(request, pk):
     teacher = get_teacher(request)
     task = get_object_or_404(HomeTask, id=pk, assigned_by=teacher)
+    back_url = f'/teacher_dashboard/?tab=class-mgmt&cls={task.assigned_class_id}&cd=tasks'
     if request.method == 'POST':
         task.delete()
         messages.success(request, 'Task deleted.', extra_tags='hometasks')
-    return redirect('teacher_dashboard')
+    return redirect(back_url)
 
 
 def teacher_add_exam(request):
