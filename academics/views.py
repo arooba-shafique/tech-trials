@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.db.models import Count, Q
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
@@ -38,6 +39,37 @@ from .designation_order import _apply_designation_ordering
 
 def get_user_school(user):
     return getattr(user, 'school', None)
+
+
+def build_subject_attendance(records):
+    """Aggregate attendance records into a per-subject summary list.
+
+    ``records`` is a queryset of Attendance (already filtered for one student).
+    Returns a list of dicts ordered by subject name:
+    [{'id', 'name', 'present', 'absent', 'leave', 'total', 'pct'}, ...]
+    """
+    rows = (
+        records.values('subject_id', 'subject__name')
+        .annotate(
+            present=Count('id', filter=Q(status='present')),
+            absent=Count('id', filter=Q(status='absent')),
+            leave=Count('id', filter=Q(status='leave')),
+        )
+        .order_by('subject__name')
+    )
+    summary = []
+    for row in rows:
+        total = row['present'] + row['absent'] + row['leave']
+        summary.append({
+            'id':      row['subject_id'],
+            'name':    row['subject__name'],
+            'present': row['present'],
+            'absent':  row['absent'],
+            'leave':   row['leave'],
+            'total':   total,
+            'pct':     round((row['present'] / total) * 100) if total else 0,
+        })
+    return summary
 
 
 # ─────────────────────────────────────────────
@@ -1075,6 +1107,9 @@ def parent_dashboard(request):
         student.att_total      = total
         student.att_percentage = round((present / total) * 100) if total else 0
 
+        # Subject-wise attendance for this child
+        student.subject_attendance = build_subject_attendance(records)
+
         # Attach timetable directly onto student
         DAY_ORDER = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
         slots = TimetableSlot.objects.filter(
@@ -1832,6 +1867,9 @@ def student_dashboard(request):
     total_att     = present_count + absent_count + leave_count
     attendance_pct = round((present_count / total_att * 100)) if total_att > 0 else 0
 
+    # ── Subject-wise attendance summary ──
+    subject_attendance = build_subject_attendance(attendance_records)
+
     # ── Home Tasks for this student's class ──
     hometasks = HomeTask.objects.filter(
         assigned_class=student.student_class
@@ -1852,6 +1890,7 @@ def student_dashboard(request):
         'absent_count':      absent_count,
         'leave_count':       leave_count,
         'attendance_pct':    attendance_pct,
+        'subject_attendance': subject_attendance,
         # tasks
         'hometasks':         hometasks,
         'recent_tasks':      recent_tasks,

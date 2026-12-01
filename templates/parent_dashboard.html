@@ -682,9 +682,16 @@ tbody tr:hover td{background:#f8fbfe}
           <span class="badge badge-blue">{{ student.student_class }}</span>
         </div>
         <div class="cc-meta">Roll No: {{ student.roll_number|default:"N/A" }} &nbsp;·&nbsp; {{ student.get_gender_display }}</div>
-        <div class="cc-foot">
-          <div style="font-size:12px;color:var(--t2)">Attendance: <strong style="color:{% if student.att_percentage >= 75 %}#16a34a{% elif student.att_percentage >= 60 %}#d97706{% else %}#e11d48{% endif %}">{{ student.att_percentage }}%</strong></div>
-          <div class="cc-link">View <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></div>
+        <div class="cc-foot" style="flex-direction:column;align-items:flex-start;gap:4px">
+          {% for s in student.subject_attendance|slice:":3" %}
+          <div style="font-size:11.5px;color:var(--t2);display:flex;justify-content:space-between;width:100%;gap:8px">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.name }}</span>
+            <strong style="color:{% if s.pct >= 75 %}#16a34a{% elif s.pct >= 60 %}#d97706{% else %}#e11d48{% endif %};flex-shrink:0">{{ s.pct }}%</strong>
+          </div>
+          {% empty %}
+          <div style="font-size:11.5px;color:var(--t3)">No attendance yet</div>
+          {% endfor %}
+          <div class="cc-link" style="margin-top:2px">View <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></div>
         </div>
       </div>
       {% empty %}
@@ -742,10 +749,19 @@ tbody tr:hover td{background:#f8fbfe}
               <div class="att-summary-card"><div class="att-summary-num" style="color:#0d9488">{{ student.att_leave }}</div><div class="att-summary-lbl">Leave</div></div>
             </div>
             <div class="pct-bar-wrap">
-              <div style="font-size:11px;font-weight:700;color:var(--t3);width:72px">Attendance</div>
+              <div style="font-size:11px;font-weight:700;color:var(--t3);width:72px">Overall</div>
               <div class="pct-bar"><div class="pct-bar-fill" style="width:{{ student.att_percentage }}%;background:{% if student.att_percentage >= 75 %}#16a34a{% elif student.att_percentage >= 60 %}#d97706{% else %}#e11d48{% endif %}"></div></div>
               <div style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--t1)">{{ student.att_percentage }}%</div>
             </div>
+            {% for s in student.subject_attendance %}
+            <div class="pct-bar-wrap">
+              <div style="font-size:11px;font-weight:700;color:var(--t3);width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ s.name }}">{{ s.name }}</div>
+              <div class="pct-bar"><div class="pct-bar-fill" style="width:{{ s.pct }}%;background:{% if s.pct >= 75 %}#16a34a{% elif s.pct >= 60 %}#d97706{% else %}#e11d48{% endif %}"></div></div>
+              <div style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--t1)">{{ s.pct }}%</div>
+            </div>
+            {% empty %}
+            <div style="font-size:12px;color:var(--t3);text-align:center;padding:6px 0">No subject attendance recorded yet.</div>
+            {% endfor %}
             {% if student.att_percentage < 75 %}
             <div style="font-size:12px;color:#d97706;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.2);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:6px;margin-top:12px">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -853,12 +869,37 @@ tbody tr:hover td{background:#f8fbfe}
         {% endif %}
       </div>
     </div>
+
+    <!-- Subject-wise attendance -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-head"><div class="card-title"><div class="card-title-dot" style="background:#2563eb"></div>Subject-wise Attendance</div></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Subject</th><th>Present</th><th>Absent</th><th>Leave</th><th>Attendance</th></tr></thead>
+        <tbody>
+          {% for s in student.subject_attendance %}
+          <tr>
+            <td style="font-weight:600;color:var(--t1)">{{ s.name }}</td>
+            <td style="font-family:'JetBrains Mono',monospace;color:#16a34a;font-weight:700">{{ s.present }}</td>
+            <td style="font-family:'JetBrains Mono',monospace;color:#e11d48;font-weight:700">{{ s.absent }}</td>
+            <td style="font-family:'JetBrains Mono',monospace;color:#d97706;font-weight:700">{{ s.leave }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;min-width:140px">
+                <div class="pct-bar" style="height:8px;flex:1"><div class="pct-bar-fill" style="width:{{ s.pct }}%;background:{% if s.pct >= 75 %}#16a34a{% elif s.pct >= 60 %}#d97706{% else %}#e11d48{% endif %}"></div></div>
+                <div style="font-size:12px;font-weight:800;font-family:'JetBrains Mono',monospace;color:{% if s.pct >= 75 %}#16a34a{% elif s.pct >= 60 %}#d97706{% else %}#e11d48{% endif %};min-width:38px;text-align:right">{{ s.pct }}%</div>
+              </div>
+            </td>
+          </tr>
+          {% empty %}<tr class="empty-row"><td colspan="5">No subject attendance recorded yet.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
     <div class="card">
       <div class="card-head"><div class="card-title"><div class="card-title-dot" style="background:#0d9488"></div>Attendance Log</div></div>
       <div class="table-wrap"><table>
         <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
         <tbody>
-          {% for record in student.attendance_records.all|slice:":15" %}
+          {% for record in student.attendances.all|slice:":15" %}
           <tr>
             <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">{{ record.date }}</td>
             <td style="color:var(--t2)">{{ record.subject.name }}</td>

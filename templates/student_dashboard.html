@@ -473,8 +473,8 @@ tbody tr:hover td{background:#f8fbfe}
                 <div class="hero-stat-lbl">Tasks</div>
               </div>
               <div class="hero-stat">
-                <div class="hero-stat-val" style="color:#60a5fa">{{ attendance_pct }}%</div>
-                <div class="hero-stat-lbl">Attendance</div>
+                <div class="hero-stat-val" style="color:#60a5fa">{{ subject_attendance|length }}</div>
+                <div class="hero-stat-lbl">Subjects</div>
               </div>
               <div class="hero-stat">
                 <div class="hero-stat-val" style="color:#a78bfa">{{ timetable_periods }}</div>
@@ -485,26 +485,26 @@ tbody tr:hover td{background:#f8fbfe}
         </div>
       </div>
 
-      <!-- ATTENDANCE STAT GRID -->
+      <!-- ATTENDANCE STAT GRID (subject-wise) -->
       <div class="stat-grid">
-        <div class="stat-card green">
-          <div class="stat-icon" style="background:rgba(22,163,74,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        {% for s in subject_attendance|slice:":3" %}
+        <div class="stat-card {% if s.pct >= 75 %}green{% elif s.pct >= 60 %}amber{% else %}rose{% endif %}">
+          <div class="stat-icon" style="background:rgba(13,148,136,.1)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           </div>
-          <div class="stat-info"><p>Present</p><h3>{{ present_count }}</h3></div>
-        </div>
-        <div class="stat-card rose">
-          <div class="stat-icon" style="background:rgba(225,29,72,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <div class="stat-info">
+            <p>{{ s.name }}</p>
+            <h3 style="color:{% if s.pct >= 75 %}var(--green){% elif s.pct >= 60 %}var(--amber){% else %}var(--rose){% endif %}">{{ s.pct }}%</h3>
+            <div style="display:flex;gap:8px;margin-top:6px;font-size:11px;font-weight:600">
+              <span style="color:var(--green)">{{ s.present }}P</span>
+              <span style="color:var(--rose)">{{ s.absent }}A</span>
+              <span style="color:var(--amber)">{{ s.leave }}L</span>
+            </div>
           </div>
-          <div class="stat-info"><p>Absent</p><h3>{{ absent_count }}</h3></div>
         </div>
-        <div class="stat-card amber">
-          <div class="stat-icon" style="background:rgba(217,119,6,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          </div>
-          <div class="stat-info"><p>On Leave</p><h3>{{ leave_count }}</h3></div>
-        </div>
+        {% empty %}
+        <div class="stat-card" style="grid-column:1/-1;text-align:center;padding:28px;color:var(--text-muted);font-size:13px">No attendance marked yet.</div>
+        {% endfor %}
       </div>
 
       <!-- RECENT TASKS + TODAY SCHEDULE -->
@@ -682,39 +682,45 @@ tbody tr:hover td{background:#f8fbfe}
     <div id="section-attendance" class="section">
       <div style="margin-bottom:20px">
         <h2 style="font-size:15px;font-weight:700;">My Attendance</h2>
-        <p style="font-size:13px;color:var(--text-muted);margin-top:3px">Attendance record for this academic session</p>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:3px">Subject-wise attendance record for this academic session</p>
       </div>
+
+      <!-- Subject-wise summary -->
       <div class="stat-grid" style="margin-bottom:20px">
-        <div class="stat-card green">
-          <div class="stat-icon" style="background:rgba(22,163,74,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        {% for s in subject_attendance %}
+        <div class="stat-card {% if s.pct >= 75 %}green{% elif s.pct >= 60 %}amber{% else %}rose{% endif %}">
+          <div class="stat-icon" style="background:rgba(13,148,136,.1)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           </div>
           <div class="stat-info">
-            <p>Present</p><h3>{{ present_count }}</h3>
+            <p>{{ s.name }}</p>
+            <h3 style="color:{% if s.pct >= 75 %}var(--green){% elif s.pct >= 60 %}var(--amber){% else %}var(--rose){% endif %}">{{ s.pct }}%</h3>
             <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
-              <div class="prog-bar"><div class="prog-fill" style="width:{{ attendance_pct }}%;background:var(--green)"></div></div>
-              <span style="font-size:11px;font-weight:700;color:var(--green)">{{ attendance_pct }}%</span>
+              <div class="prog-bar"><div class="prog-fill" style="width:{{ s.pct }}%;background:{% if s.pct >= 75 %}var(--green){% elif s.pct >= 60 %}var(--amber){% else %}var(--rose){% endif %}"></div></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:6px;font-size:11px;font-weight:600">
+              <span style="color:var(--green)">{{ s.present }}P</span>
+              <span style="color:var(--rose)">{{ s.absent }}A</span>
+              <span style="color:var(--amber)">{{ s.leave }}L</span>
             </div>
           </div>
         </div>
-        <div class="stat-card rose">
-          <div class="stat-icon" style="background:rgba(225,29,72,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </div>
-          <div class="stat-info"><p>Absent</p><h3>{{ absent_count }}</h3></div>
-        </div>
-        <div class="stat-card amber">
-          <div class="stat-icon" style="background:rgba(217,119,6,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          </div>
-          <div class="stat-info"><p>On Leave</p><h3>{{ leave_count }}</h3></div>
-        </div>
+        {% empty %}
+        <div class="stat-card" style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text-muted);font-size:13px">No attendance has been marked yet.</div>
+        {% endfor %}
       </div>
+
       <div class="filter-pills">
-        <button class="fpill active" onclick="attFilter('all',this)">All</button>
-        <button class="fpill" onclick="attFilter('present',this)">Present</button>
-        <button class="fpill" onclick="attFilter('absent',this)">Absent</button>
-        <button class="fpill" onclick="attFilter('leave',this)">Leave</button>
+        <button class="fpill active" onclick="attSubject('all',this)">All Subjects</button>
+        {% for s in subject_attendance %}
+        <button class="fpill" onclick="attSubject('{{ s.id }}',this)">{{ s.name }}</button>
+        {% endfor %}
+      </div>
+      <div class="filter-pills" style="margin-top:-12px">
+        <button class="fpill active" onclick="attStatus('all',this)">All</button>
+        <button class="fpill" onclick="attStatus('present',this)">Present</button>
+        <button class="fpill" onclick="attStatus('absent',this)">Absent</button>
+        <button class="fpill" onclick="attStatus('leave',this)">Leave</button>
       </div>
       <div class="card">
         <div class="card-head">
@@ -726,7 +732,7 @@ tbody tr:hover td{background:#f8fbfe}
             <thead><tr><th>Date</th><th>Subject</th><th>Teacher</th><th>Status</th></tr></thead>
             <tbody id="att-tbody">
               {% for record in attendance_records %}
-              <tr class="att-row" data-status="{{ record.status }}">
+              <tr class="att-row" data-status="{{ record.status }}" data-subject="{{ record.subject_id }}">
                 <td style="font-size:12px;font-weight:600">{{ record.date }}</td>
                 <td style="font-weight:600">{{ record.subject.name }}</td>
                 <td style="color:var(--text-secondary)">{{ record.marked_by.full_name|default:"—" }}</td>
@@ -849,14 +855,31 @@ function ttFilter(day, btn) {
   });
 }
 
-// ─── Attendance filter ───
-function attFilter(status, btn) {
-  document.querySelectorAll('#section-attendance .fpill').forEach(function(b){ b.classList.remove('active'); });
+// ─── Attendance filter (subject + status) ───
+var attFilterState = { subject: 'all', status: 'all' };
+function attSubject(subjectId, btn) {
+  document.querySelectorAll('#section-attendance .fpill').forEach(function(b){
+    if(b.getAttribute('onclick').indexOf('attSubject') === 0) b.classList.remove('active');
+  });
   btn.classList.add('active');
+  attFilterState.subject = subjectId;
+  applyAttFilter();
+}
+function attStatus(status, btn) {
+  document.querySelectorAll('#section-attendance .fpill').forEach(function(b){
+    if(b.getAttribute('onclick').indexOf('attStatus') === 0) b.classList.remove('active');
+  });
+  btn.classList.add('active');
+  attFilterState.status = status;
+  applyAttFilter();
+}
+function applyAttFilter() {
   var rows = document.querySelectorAll('.att-row');
   var visible = 0;
   rows.forEach(function(r){
-    var show = (status === 'all' || r.dataset.status === status);
+    var showSubj = (attFilterState.subject === 'all' || r.dataset.subject === attFilterState.subject);
+    var showStat = (attFilterState.status === 'all' || r.dataset.status === attFilterState.status);
+    var show = showSubj && showStat;
     r.style.display = show ? '' : 'none';
     if(show) visible++;
   });
