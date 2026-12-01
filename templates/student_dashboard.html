@@ -485,28 +485,6 @@ tbody tr:hover td{background:#f8fbfe}
         </div>
       </div>
 
-      <!-- ATTENDANCE STAT GRID (subject-wise) -->
-      <div class="stat-grid">
-        {% for s in subject_attendance|slice:":3" %}
-        <div class="stat-card {% if s.pct >= 75 %}green{% elif s.pct >= 60 %}amber{% else %}rose{% endif %}">
-          <div class="stat-icon" style="background:rgba(13,148,136,.1)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          </div>
-          <div class="stat-info">
-            <p>{{ s.name }}</p>
-            <h3 style="color:{% if s.pct >= 75 %}var(--green){% elif s.pct >= 60 %}var(--amber){% else %}var(--rose){% endif %}">{{ s.pct }}%</h3>
-            <div style="display:flex;gap:8px;margin-top:6px;font-size:11px;font-weight:600">
-              <span style="color:var(--green)">{{ s.present }}P</span>
-              <span style="color:var(--rose)">{{ s.absent }}A</span>
-              <span style="color:var(--amber)">{{ s.leave }}L</span>
-            </div>
-          </div>
-        </div>
-        {% empty %}
-        <div class="stat-card" style="grid-column:1/-1;text-align:center;padding:28px;color:var(--text-muted);font-size:13px">No attendance marked yet.</div>
-        {% endfor %}
-      </div>
-
       <!-- RECENT TASKS + TODAY SCHEDULE -->
       <div class="two-col">
         <!-- Recent Tasks -->
