@@ -369,6 +369,23 @@ document.addEventListener('DOMContentLoaded', function () {
         return list;
     }
 
+    /* subjects offered to the selected class (from its Teacher-Subject assignments) */
+    function classSubjects(cid) {
+        var data = (cid && store[cid]) || {};
+        var names = (data.__subjects || []).slice();
+        /* keep subjects already saved on this class selectable, even if no longer assigned */
+        for (var day in data) {
+            if (day.charAt(0) === '_' || typeof data[day] !== 'object') continue;
+            for (var p in data[day]) {
+                var e = data[day][p];
+                if (e && e.s && names.indexOf(e.s) === -1) names.push(e.s);
+            }
+        }
+        if (!names.length) return subjects();
+        names.sort();
+        return names.map(function (n) { return { name: n }; });
+    }
+
     /* ── config rebuild ── */
     window.tt2Rebuild = function () { renderPeriods(); };
     window.tt2RebuildDays = function () {
@@ -461,6 +478,7 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch('/timetable/load/?class_id=' + activeId, { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (data) {
+                store[activeId].__subjects = (data.status === 'ok' && data.subjects) ? data.subjects : [];
                 if (data.status === 'ok' && data.slots.length) {
                     data.slots.forEach(function (s) {
                         if (!store[activeId][s.day]) store[activeId][s.day] = {};
@@ -500,7 +518,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var custDur = getCustomDurations();
         var slots   = buildSlots(custDur);
         var dayData = (store[activeId] && store[activeId][activeDay]) || {};
-        var subjs   = subjects();
+        var subjs   = classSubjects(activeId);
         var tchrs   = teachers();
 
         var html = '';
@@ -565,7 +583,7 @@ document.addEventListener('DOMContentLoaded', function () {
         /* check there's at least one filled period */
         var hasData = false;
         for (var day in classData) {
-            if (day === '__label' || day === '__slots') continue;
+            if (day === '__label' || day === '__slots' || day === '__subjects') continue;
             var periods = classData[day];
             if (typeof periods !== 'object') continue;
             for (var p in periods) {
@@ -641,7 +659,8 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (r) { return r.json(); })
         .then(function (data) {
             if (data.status === 'ok') {
-                store[activeId] = { __label: activeLabel, __slots: {} };
+                var keptSubjects = (store[activeId] && store[activeId].__subjects) || [];
+                store[activeId] = { __label: activeLabel, __slots: {}, __subjects: keptSubjects };
                 renderPeriods();
                 buildDayBar();
                 showToast('Cleared ' + data.deleted + ' slot(s) from database.');

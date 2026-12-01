@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Count, Q
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -1597,14 +1598,12 @@ def save_timetable(request):
         # Validate class exists
         klass = get_object_or_404(Class, pk=class_id)
 
-        # Full replace for this class
-        TimetableSlot.objects.filter(assigned_class=klass).delete()
-
-        created = 0
+        # Resolve every row first: nothing is deleted until the whole payload is valid
+        resolved = []
         skipped = 0
         for s in slots:
-            subject_name = s.get('subject_name', '').strip()
-            teacher_name = s.get('teacher_name', '').strip()
+            subject_name = (s.get('subject_name') or '').strip()
+            teacher_name = (s.get('teacher_name') or '').strip()
 
             if not subject_name:
                 skipped += 1
@@ -1619,17 +1618,57 @@ def save_timetable(request):
             if teacher_name:
                 teacher = TeacherProfile.objects.filter(full_name=teacher_name).first()
 
-            TimetableSlot.objects.create(
-                assigned_class=klass,
-                subject=subject,
-                teacher=teacher,
-                day=s.get('day'),
-                period_number=s.get('period_number'),
-                start_time=s.get('start_time'),
-                end_time=s.get('end_time'),
-                duration=s.get('duration', 45),
+            resolved.append((s, subject, teacher))
+
+        # Teacher double booking: one teacher cannot be in two classes on the same day + period
+        conflicts = []
+        seen = set()
+        for s, subject, teacher in resolved:
+            if not teacher:
+                continue
+            key = (teacher.id, s.get('day'), s.get('period_number'))
+            if key in seen:
+                conflicts.append(
+                    f'{teacher.full_name} is booked twice on {s.get("day")} '
+                    f'period {s.get("period_number")}'
+                )
+                continue
+            seen.add(key)
+            clash = (
+                TimetableSlot.objects
+                .filter(teacher=teacher, day=s.get('day'), period_number=s.get('period_number'))
+                .exclude(assigned_class=klass)
+                .select_related('assigned_class', 'subject')
+                .first()
             )
-            created += 1
+            if clash:
+                conflicts.append(
+                    f'{teacher.full_name} is already teaching {clash.subject.name} in '
+                    f'{clash.assigned_class} on {clash.day} period {clash.period_number}'
+                )
+
+        if conflicts:
+            return JsonResponse({
+                'status': 'error',
+                'message': 'Teacher double booking — ' + '; '.join(dict.fromkeys(conflicts)),
+            }, status=409)
+
+        # Full replace for this class (atomic, so a failed insert cannot leave it half-saved)
+        created = 0
+        with transaction.atomic():
+            TimetableSlot.objects.filter(assigned_class=klass).delete()
+            for s, subject, teacher in resolved:
+                TimetableSlot.objects.create(
+                    assigned_class=klass,
+                    subject=subject,
+                    teacher=teacher,
+                    day=s.get('day'),
+                    period_number=s.get('period_number'),
+                    start_time=s.get('start_time'),
+                    end_time=s.get('end_time'),
+                    duration=s.get('duration', 45),
+                )
+                created += 1
 
         return JsonResponse({
             'status':  'ok',
@@ -1677,6 +1716,13 @@ def load_timetable(request):
         assigned_class_id=class_id
     ).select_related('subject', 'teacher').order_by('day', 'period_number')
 
+    # Subjects offered to this class (used by the timetable builder dropdown)
+    class_subjects = sorted(set(
+        TeacherSubjectAssignment.objects
+        .filter(assigned_class_id=class_id)
+        .values_list('subject__name', flat=True)
+    ))
+
     payload = []
     for s in slots:
         payload.append({
@@ -1689,7 +1735,12 @@ def load_timetable(request):
             'teacher_name':  s.teacher.full_name if s.teacher else '',
         })
 
-    return JsonResponse({'status': 'ok', 'class_id': int(class_id), 'slots': payload})
+    return JsonResponse({
+        'status': 'ok',
+        'class_id': int(class_id),
+        'slots': payload,
+        'subjects': class_subjects,
+    })
 
 
 # ─────────────────────────────────────────────
