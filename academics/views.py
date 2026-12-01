@@ -1833,15 +1833,12 @@ def teacher_login(request):
 def teacher_password_reset(request):
     if request.method == 'POST':
         email = (request.POST.get('email') or '').strip()
-        User = get_user_model()
-        from accounts.email_utils import send_password_reset_email
+        from accounts.email_utils import send_password_reset_email, find_users_for_reset
 
-        users = User.objects.filter(email__iexact=email, role='teacher')
+        users = find_users_for_reset(email, 'teacher')
         if not users.exists():
-            # Do not reveal whether the account exists; still avoid a false "sent" claim.
             return redirect('/teacher/login/?msg=no_account')
 
-        last_error = None
         any_sent = False
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
@@ -1856,8 +1853,6 @@ def teacher_password_reset(request):
             )
             if ok:
                 any_sent = True
-            else:
-                last_error = err
 
         if any_sent:
             return redirect('/teacher/login/?msg=reset_sent')

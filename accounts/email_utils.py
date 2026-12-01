@@ -91,3 +91,58 @@ def _friendly_mail_error(exc: Exception) -> str:
 
 def smtp_configured() -> bool:
     return bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)
+
+
+def find_users_for_reset(email: str, portal: str):
+    """
+    Find auth users eligible for a password-reset email for a portal.
+    portal: 'teacher' | 'student' | 'parent' | 'admin'
+
+    Matches either the User.email or the linked profile email, and does not
+    require User.role to be set when a matching profile exists (login allows
+    that). Deduplicates by user pk.
+    """
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    User = get_user_model()
+    email = (email or '').strip()
+    if not email:
+        return User.objects.none()
+
+    email_q = Q(email__iexact=email)
+
+    if portal == 'teacher':
+        from academics.models import TeacherProfile
+        by_role = User.objects.filter(email_q, role='teacher')
+        linked = User.objects.filter(teacher_profile__isnull=False).filter(
+            Q(email__iexact=email) | Q(teacher_profile__email__iexact=email)
+        )
+        # Profiles whose email matches even if user.email is empty
+        profile_users = User.objects.filter(
+            teacher_profile__email__iexact=email,
+            teacher_profile__isnull=False,
+        )
+        return (by_role | linked | profile_users).distinct()
+
+    if portal == 'student':
+        from academics.models import StudentProfile
+        by_role = User.objects.filter(email_q, role='student')
+        # StudentProfile.user has no custom related_name → reverse is "studentprofile"
+        linked = User.objects.filter(studentprofile__isnull=False).filter(
+            Q(email__iexact=email) | Q(studentprofile__email__iexact=email)
+        )
+        return (by_role | linked).distinct()
+
+    if portal == 'parent':
+        from academics.models import ParentProfile
+        by_role = User.objects.filter(email_q, role='parent')
+        linked = User.objects.filter(parent_profile__isnull=False).filter(
+            Q(email__iexact=email) | Q(parent_profile__email__iexact=email)
+        )
+        return (by_role | linked).distinct()
+
+    # admin
+    return User.objects.filter(email_q).filter(
+        Q(is_superuser=True) | Q(role__in=['admin', 'admin_manager', 'principal'])
+    ).distinct()
