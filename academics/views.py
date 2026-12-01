@@ -1813,8 +1813,9 @@ def teacher_login(request):
     if msg == "no_account":
         context['error_msg'] = "No teacher account found for that email address."
     if msg == "mail_error":
-        detail = request.session.pop('mail_error_detail', None)
-        context['error_msg'] = detail or (
+        from urllib.parse import unquote
+        detail = request.GET.get('err') or request.session.pop('mail_error_detail', None)
+        context['error_msg'] = unquote(detail or '') or (
             "Could not send the reset email. Set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD "
             "(Gmail App Password) in Vercel, then redeploy."
         )
@@ -1864,7 +1865,9 @@ def teacher_password_reset(request):
         if any_sent:
             return redirect('/teacher/login/?msg=reset_sent')
         if last_err:
+            from urllib.parse import quote
             request.session['mail_error_detail'] = last_err
+            return redirect('/teacher/login/?msg=mail_error&err=' + quote(last_err, safe=''))
         return redirect('/teacher/login/?msg=mail_error')
 
     return render(request, 'password_reset.html', {
