@@ -143,8 +143,10 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'nafiaaziz.500@gmail.com')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', 'qlyd mflf lbsp lwes')
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'nafiaaziz.500@gmail.com').strip()
+# Gmail App Passwords are shown as 'xxxx xxxx xxxx xxxx' (with spaces);
+# strip spaces so a pasted value still authenticates.
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '').replace(' ', '').strip()
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '20'))
 EMAIL_SSL_PORT = int(os.environ.get('EMAIL_SSL_PORT', '465'))
