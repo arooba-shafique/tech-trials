@@ -105,6 +105,7 @@ def admin_password_reset(request):
             return render(request, 'password_reset.html')
 
         any_sent = False
+        last_error = None
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
@@ -118,11 +119,13 @@ def admin_password_reset(request):
             )
             if ok:
                 any_sent = True
+            else:
+                last_error = err
 
         logout(request)
         if any_sent:
             return redirect('/admin-login/?msg=reset_sent')
-        messages.error(request, "Could not send the reset email. Please try again later or contact support.")
+        messages.error(request, f"Could not send the reset email. {last_error or 'Unknown error'}")
         return render(request, 'password_reset.html')
 
     return render(request, 'password_reset.html')
@@ -222,6 +225,7 @@ def student_password_reset(request):
             return redirect('/student/password-reset/?msg=no_account')
 
         any_sent = False
+        last_error = None
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
@@ -235,10 +239,13 @@ def student_password_reset(request):
             )
             if ok:
                 any_sent = True
+            else:
+                last_error = err
 
         if any_sent:
             return redirect('/student/password-reset/?msg=sent')
-        return redirect('/student/password-reset/?msg=mail_error')
+        from urllib.parse import quote
+        return redirect(f'/student/password-reset/?msg=mail_error&reason={quote(last_error or "Unknown error")}')
 
     return render(request, 'student_password_reset.html')
 
@@ -254,6 +261,7 @@ def parent_password_reset(request):
             return redirect('/parent/password-reset/?msg=no_account')
 
         any_sent = False
+        last_error = None
         for user in users:
             uid = urlsafe_base64_encode(force_bytes(user.pk))
             token = default_token_generator.make_token(user)
@@ -267,9 +275,12 @@ def parent_password_reset(request):
             )
             if ok:
                 any_sent = True
+            else:
+                last_error = err
 
         if any_sent:
             return redirect('/parent/password-reset/?msg=sent')
-        return redirect('/parent/password-reset/?msg=mail_error')
+        from urllib.parse import quote
+        return redirect(f'/parent/password-reset/?msg=mail_error&reason={quote(last_error or "Unknown error")}')
 
     return render(request, 'parent_password_reset.html')

@@ -1813,7 +1813,8 @@ def teacher_login(request):
     if msg == "no_account":
         context['error_msg'] = "No teacher account found for that email address."
     if msg == "mail_error":
-        context['error_msg'] = "Could not send the reset email. Please try again later or contact the administrator."
+        reason = request.GET.get('reason', '')
+        context['error_msg'] = "Could not send the reset email. " + (reason if reason else "Please try again later or contact the administrator.")
 
     if request.method == 'POST':
         username = request.POST.get('username')
@@ -1861,7 +1862,8 @@ def teacher_password_reset(request):
 
         if any_sent:
             return redirect('/teacher/login/?msg=reset_sent')
-        return redirect('/teacher/login/?msg=mail_error')
+        from urllib.parse import quote
+        return redirect(f'/teacher/login/?msg=mail_error&reason={quote(last_error or "Unknown error")}')
 
     return render(request, 'password_reset.html', {
         'back_url': '/teacher/login/',
