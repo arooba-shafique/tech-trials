@@ -6,7 +6,6 @@
     <title>Add {{ model_name }}</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        /* General styles */
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             padding: 20px;
@@ -44,6 +43,7 @@
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: inherit;
         }
 
         textarea {
@@ -68,58 +68,255 @@
             background: #1d4ed8;
         }
 
-        /* Responsive adjustments */
+        /* ── Children picker ── */
+        #children-picker { margin-top: 16px; }
+        #children-picker > label { margin-top: 0; }
+        .cp-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .cp-controls select,
+        .cp-controls input { margin-top: 0; }
+        .cp-controls select { flex: 0 0 45%; }
+        .cp-controls input { flex: 1; }
+
+        .cp-selected {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            min-height: 4px;
+        }
+        .cp-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #1d4ed8;
+        }
+        .cp-chip button {
+            width: auto;
+            margin: 0;
+            padding: 0;
+            background: none;
+            border: none;
+            color: #64748b;
+            font-size: 14px;
+            line-height: 1;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        .cp-chip button:hover { background: none; color: #dc2626; }
+
+        .cp-list {
+            margin-top: 8px;
+            max-height: 240px;
+            overflow-y: auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .cp-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 13.5px;
+            cursor: pointer;
+        }
+        .cp-option:last-child { border-bottom: none; }
+        .cp-option:hover { background: #f0f7ff; }
+        .cp-option input { width: auto; margin: 0; padding: 0; accent-color: #2563eb; }
+        .cp-option .cp-meta { color: #6b7280; font-size: 12px; margin-left: auto; white-space: nowrap; }
+        .cp-empty {
+            padding: 18px 12px;
+            text-align: center;
+            color: #9ca3af;
+            font-size: 13px;
+        }
+
+        /* Hide the raw checkbox list rendered by Django */
+        #id_students { display: none !important; }
+        ul#id_students { display: none !important; }
+
         @media (max-width: 768px) {
-            .form-container {
-                padding: 20px;
-                margin: 15px;
-            }
-
-            h2 {
-                font-size: 1.3rem;
-            }
-
-            input, select, textarea {
-                font-size: 13px;
-                padding: 8px 10px;
-            }
-
-            button {
-                font-size: 15px;
-                padding: 10px 0;
-            }
+            .form-container { padding: 20px; margin: 15px; }
+            h2 { font-size: 1.3rem; }
+            input, select, textarea { font-size: 13px; padding: 8px 10px; }
+            button { font-size: 15px; padding: 10px 0; }
+            .cp-controls { flex-direction: column; }
+            .cp-controls select, .cp-controls input { flex: 1; width: 100%; }
         }
 
         @media (max-width: 480px) {
-            .form-container {
-                padding: 16px;
-                margin: 10px;
-            }
-
-            h2 {
-                font-size: 1.2rem;
-            }
-
-            input, select, textarea {
-                font-size: 12px;
-                padding: 8px;
-            }
-
-            button {
-                font-size: 14px;
-                padding: 10px 0;
-            }
+            .form-container { padding: 16px; margin: 10px; }
+            h2 { font-size: 1.2rem; }
+            input, select, textarea { font-size: 12px; padding: 8px; }
+            button { font-size: 14px; padding: 10px 0; }
         }
     </style>
 </head>
 <body>
     <div class="form-container">
-        <h2>Add {{ model_name }}</h2>
+        <h2>{% if edit %}Edit{% else %}Add{% endif %} {{ model_name }}</h2>
         <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}
-            {{ form.as_p }}
+            {{ form.non_field_errors }}
+            {% for field in form.visible_fields %}
+                {% if field.name != 'students' %}
+                <div>
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {{ field.errors }}
+                </div>
+                {% endif %}
+            {% endfor %}
+
+            {% if form.students %}
+            <div id="children-picker">
+                <label for="cp-class">Select Children</label>
+                <div class="cp-controls">
+                    <select id="cp-class">
+                        <option value="">All Classes</option>
+                    </select>
+                    <input type="text" id="cp-search" placeholder="Type student name…" autocomplete="off">
+                </div>
+                <div class="cp-selected" id="cp-selected"></div>
+                <div class="cp-list" id="cp-list"></div>
+                {{ form.students }}
+                {{ form.students.errors }}
+            </div>
+            {% endif %}
+
+            {% for field in form.hidden_fields %}
+                {{ field }}
+            {% endfor %}
+
             <button type="submit">Save</button>
         </form>
     </div>
+
+    {% if form.students %}
+    <script>
+    (function () {
+        var source = document.getElementById('id_students');
+        if (!source) return;
+
+        var checkboxes = [];
+        var items = [];
+
+        // Django CheckboxSelectMultiple: div#id_students > div > label > input[type=checkbox]
+        var optionEls = source.querySelectorAll('input[type="checkbox"]');
+        optionEls.forEach(function (cb) {
+            var labelEl = cb.closest('label');
+            var text = labelEl ? labelEl.textContent.trim() : cb.value;
+            // label_from_instance → "Full Name — Class - Section [Year]"
+            var parts = text.split('—');
+            var name = (parts[0] || text).trim();
+            var cls = (parts[1] || '').trim() || 'No Class';
+            checkboxes.push(cb);
+            items.push({ cb: cb, name: name, cls: cls, text: text, id: cb.value });
+        });
+
+        // Build class dropdown
+        var classSel = document.getElementById('cp-class');
+        var classes = [];
+        items.forEach(function (it) {
+            if (classes.indexOf(it.cls) === -1) classes.push(it.cls);
+        });
+        classes.sort();
+        classes.forEach(function (c) {
+            var o = document.createElement('option');
+            o.value = c;
+            o.textContent = c;
+            classSel.appendChild(o);
+        });
+
+        var listEl = document.getElementById('cp-list');
+        var selEl = document.getElementById('cp-selected');
+        var searchEl = document.getElementById('cp-search');
+
+        function findCb(id) {
+            return checkboxes.filter(function (c) { return c.value === String(id); })[0];
+        }
+
+        function setChecked(id, on) {
+            var cb = findCb(id);
+            if (cb) cb.checked = on;
+        }
+
+        function renderSelected() {
+            selEl.innerHTML = '';
+            items.forEach(function (it) {
+                if (!it.cb.checked) return;
+                var chip = document.createElement('span');
+                chip.className = 'cp-chip';
+                var nm = document.createElement('span');
+                nm.textContent = it.name;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('aria-label', 'Remove');
+                btn.textContent = '✕';
+                btn.addEventListener('click', function () {
+                    setChecked(it.id, false);
+                    renderSelected();
+                    renderList();
+                });
+                chip.appendChild(nm);
+                chip.appendChild(btn);
+                selEl.appendChild(chip);
+            });
+        }
+
+        function renderList() {
+            var q = (searchEl.value || '').toLowerCase().trim();
+            var cls = classSel.value;
+            listEl.innerHTML = '';
+            var shown = 0;
+            items.forEach(function (it) {
+                if (cls && it.cls !== cls) return;
+                if (q && it.name.toLowerCase().indexOf(q) === -1 && it.text.toLowerCase().indexOf(q) === -1) return;
+                shown++;
+                var row = document.createElement('label');
+                row.className = 'cp-option';
+                var cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.checked = it.cb.checked;
+                cb.addEventListener('change', function () {
+                    setChecked(it.id, cb.checked);
+                    renderSelected();
+                });
+                var nm = document.createElement('span');
+                nm.textContent = it.name;
+                var meta = document.createElement('span');
+                meta.className = 'cp-meta';
+                meta.textContent = it.cls;
+                row.appendChild(cb);
+                row.appendChild(nm);
+                row.appendChild(meta);
+                listEl.appendChild(row);
+            });
+            if (!shown) {
+                var empty = document.createElement('div');
+                empty.className = 'cp-empty';
+                empty.textContent = 'No students match.';
+                listEl.appendChild(empty);
+            }
+        }
+
+        classSel.addEventListener('change', renderList);
+        searchEl.addEventListener('input', renderList);
+        renderSelected();
+        renderList();
+    })();
+    </script>
+    {% endif %}
 </body>
 </html>
