@@ -263,9 +263,10 @@ tbody tr:hover td{background:#f8fbfe}
 /* ── FILTER ── */
 .af-btn{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;border:1px solid var(--rim2);background:var(--panel);color:var(--t2);transition:all .15s}
 .af-btn.active{background:#0d9488;color:#fff;border-color:#0d9488}
-.att-subj-btn{padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;border:1px solid var(--rim2);background:var(--panel);color:var(--t2);transition:all .15s}
-.att-subj-btn:hover{color:var(--t1);border-color:var(--t3)}
-.att-subj-btn.active{background:#0d9488;color:#fff;border-color:#0d9488}
+.filter-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+.fpill{padding:6px 14px;font-size:12px;font-weight:600;color:var(--t2);background:var(--panel);border:1px solid var(--rim2);border-radius:24px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
+.fpill:hover{color:var(--t1)}
+.fpill.active{background:rgba(13,148,136,.1);color:#0d9488;border-color:rgba(13,148,136,.35)}
 
 /* ── PAGE HERO ── */
 .page-hero{padding:28px 0 0;margin-bottom:28px}
@@ -852,26 +853,6 @@ tbody tr:hover td{background:#f8fbfe}
       <div><div class="sec-title">{{ student.full_name }}</div><div class="sec-sub">{{ student.student_class }}</div></div>
       <span class="badge badge-blue">{{ student.att_total }} records</span>
     </div>
-    <div style="display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:start;margin-bottom:14px" class="att-two-col">
-      <div class="att-summary-grid" style="min-width:240px">
-        <div class="att-summary-card"><div class="att-summary-num" style="color:#16a34a">{{ student.att_present }}</div><div class="att-summary-lbl">Present</div></div>
-        <div class="att-summary-card"><div class="att-summary-num" style="color:#e11d48">{{ student.att_absent }}</div><div class="att-summary-lbl">Absent</div></div>
-        <div class="att-summary-card"><div class="att-summary-num" style="color:#0d9488">{{ student.att_leave }}</div><div class="att-summary-lbl">Leave</div></div>
-      </div>
-      <div class="card" style="padding:20px 24px;display:flex;flex-direction:column;justify-content:center;gap:14px">
-        <div class="pct-bar-wrap">
-          <div style="font-size:12px;font-weight:700;color:var(--t2);width:100px">Overall</div>
-          <div class="pct-bar" style="height:8px"><div class="pct-bar-fill" style="width:{{ student.att_percentage }}%;background:{% if student.att_percentage >= 75 %}#16a34a{% elif student.att_percentage >= 60 %}#d97706{% else %}#e11d48{% endif %}"></div></div>
-          <div style="font-size:14px;font-weight:800;font-family:'JetBrains Mono',monospace;color:{% if student.att_percentage >= 75 %}#16a34a{% elif student.att_percentage >= 60 %}#d97706{% else %}#e11d48{% endif %};min-width:46px;text-align:right">{{ student.att_percentage }}%</div>
-        </div>
-        {% if student.att_percentage < 75 %}
-        <div style="font-size:12px;color:#d97706;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.2);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:6px">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          Attendance below 75% — please contact the school.
-        </div>
-        {% endif %}
-      </div>
-    </div>
 
     <!-- Subject-wise attendance -->
     <div class="card" style="margin-bottom:14px">
@@ -897,19 +878,27 @@ tbody tr:hover td{background:#f8fbfe}
       </table></div>
     </div>
 
+    <!-- Filter pills above Attendance History -->
+    <div class="filter-pills" style="margin-bottom:0">
+      <button class="fpill active" data-group="subj" data-value="all" onclick="filterAttLog('{{ student.id }}',this)">All Subjects</button>
+      {% for s in student.subject_attendance %}
+      <button class="fpill" data-group="subj" data-value="{{ s.id }}" onclick="filterAttLog('{{ student.id }}',this)">{{ s.name }}</button>
+      {% endfor %}
+    </div>
+    <div class="filter-pills" style="margin-top:-12px">
+      <button class="fpill active" data-group="status" data-value="all" onclick="filterAttLog('{{ student.id }}',this)">All</button>
+      <button class="fpill" data-group="status" data-value="present" onclick="filterAttLog('{{ student.id }}',this)">Present</button>
+      <button class="fpill" data-group="status" data-value="absent" onclick="filterAttLog('{{ student.id }}',this)">Absent</button>
+      <button class="fpill" data-group="status" data-value="leave" onclick="filterAttLog('{{ student.id }}',this)">Leave</button>
+    </div>
+
     <div class="card">
       <div class="card-head"><div class="card-title"><div class="card-title-dot" style="background:#0d9488"></div>Attendance History</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-        <button class="att-subj-btn active" onclick="filterAttLog('{{ student.id }}','all',this)">All Subjects</button>
-        {% for s in student.subject_attendance %}
-        <button class="att-subj-btn" onclick="filterAttLog('{{ student.id }}','{{ s.id }}',this)">{{ s.name }}</button>
-        {% endfor %}
-      </div>
       <div class="table-wrap"><table>
         <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
         <tbody>
           {% for record in student.attendances.all|slice:":15" %}
-          <tr class="att-log-row" data-subject="{{ record.subject_id }}">
+          <tr class="att-log-row" data-subject="{{ record.subject_id }}" data-status="{{ record.status }}">
             <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">{{ record.date }}</td>
             <td style="color:var(--t2)">{{ record.subject.name }}</td>
             <td>{% if record.status == 'present' %}<span class="badge badge-green">Present</span>{% elif record.status == 'absent' %}<span class="badge badge-rose">Absent</span>{% else %}<span class="badge badge-teal">Leave</span>{% endif %}</td>
@@ -1195,14 +1184,21 @@ function filterTasks(status, btn){
   if(taskSelect2){ taskSelect2.disabled = !!activeChildId; }
 }
 
-/* ── ATTENDANCE LOG SUBJECT FILTER ── */
-function filterAttLog(studentId, subjectId, btn){
+/* ── ATTENDANCE LOG SUBJECT + STATUS FILTER ── */
+function filterAttLog(studentId, btn){
   var block = document.querySelector('.att-student-block[data-child="'+studentId+'"]');
-  if(!block) return;
-  block.querySelectorAll('.att-subj-btn').forEach(function(b){b.classList.remove('active')});
-  if(btn) btn.classList.add('active');
+  if(!block || !btn) return;
+  var group = btn.dataset.group;
+  block.querySelectorAll('.fpill[data-group="'+group+'"]').forEach(function(b){b.classList.remove('active')});
+  btn.classList.add('active');
+  var subjBtn = block.querySelector('.fpill[data-group="subj"].active');
+  var statBtn = block.querySelector('.fpill[data-group="status"].active');
+  var subjId = subjBtn ? subjBtn.dataset.value : 'all';
+  var status = statBtn ? statBtn.dataset.value : 'all';
   block.querySelectorAll('.att-log-row').forEach(function(r){
-    r.style.display = (subjectId==='all' || r.dataset.subject===subjectId) ? '' : 'none';
+    var okSubj = (subjId === 'all' || r.dataset.subject === subjId);
+    var okStat = (status === 'all' || r.dataset.status === status);
+    r.style.display = (okSubj && okStat) ? '' : 'none';
   });
 }
 
