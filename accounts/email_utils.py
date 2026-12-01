@@ -80,6 +80,13 @@ def _friendly_mail_error(exc: Exception) -> str:
             "Set a valid EMAIL_HOST_USER / EMAIL_HOST_PASSWORD (Gmail App Password) and redeploy."
         )
     if any(k in lowered for k in ('disconnected', 'connection', 'timed out', 'timeout', 'refused', 'network')):
+        # Gmail often drops the connection during AUTH when the app password is wrong/expired.
+        if 'smtp' in lowered or 'gmail' in lowered or name.startswith('SMTP'):
+            return (
+                "Email login failed (server closed the connection — usually a bad Gmail App Password). "
+                "In Vercel set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD (16-char App Password from "
+                "Google Account → Security → 2-Step Verification → App passwords), then redeploy."
+            )
         return (
             "Could not connect to the email server. "
             "Check EMAIL_HOST / EMAIL_PORT / EMAIL_USE_TLS and that outbound SMTP is allowed."
