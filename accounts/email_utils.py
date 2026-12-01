@@ -30,7 +30,7 @@ def send_password_reset_email(subject: str, message: str, recipient: str) -> tup
         return True, None
     except Exception as exc:
         logger.exception("Password reset email failed for %s", recipient)
-        return False, _friendly_mail_error(exc)
+        return False, _friendly_mail_error(exc) + " " + _config_diag()
 
 
 def _send_via_resend(subject: str, message: str, recipient: str, api_key: str) -> tuple[bool, str | None]:
@@ -94,6 +94,20 @@ def _friendly_mail_error(exc: Exception) -> str:
     if any(k in lowered for k in ('recipient', '550', '551', '552', '553', 'relay')):
         return "The email server refused this recipient address."
     return f"Could not send email ({name}). Check server email settings."
+
+
+def _config_diag() -> str:
+    """Short, non-secret config snapshot to show in the UI on send failure."""
+    user = getattr(settings, 'EMAIL_HOST_USER', '') or ''
+    pw = getattr(settings, 'EMAIL_HOST_PASSWORD', '') or ''
+    host = getattr(settings, 'EMAIL_HOST', '')
+    port = getattr(settings, 'EMAIL_PORT', '')
+    resend = bool(getattr(settings, 'RESEND_API_KEY', ''))
+    return (
+        f"[host={host}:{port}, user={'set' if user else 'MISSING'}"
+        f"({len(user)}ch), password={'set' if pw else 'MISSING'}({len(pw)}ch),"
+        f" resend={'yes' if resend else 'no'}]"
+    )
 
 
 def smtp_configured() -> bool:
