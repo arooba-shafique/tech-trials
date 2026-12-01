@@ -62,12 +62,42 @@ def _send_via_resend(subject: str, message: str, recipient: str, api_key: str) -
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
         logger.error("Resend HTTP %s: %s", exc.code, body)
+        detail = _resend_error_message(body)
         if exc.code in (401, 403):
-            return False, "Email API rejected the credentials. Check RESEND_API_KEY."
+            msg = "Email API rejected the credentials. Check RESEND_API_KEY."
+            if detail:
+                msg = f"{msg} ({detail})"
+            return False, msg
+        if detail:
+            return False, f"Email API error ({exc.code}): {detail}"
         return False, f"Email API error ({exc.code}). Try again later."
     except Exception as exc:
         logger.exception("Resend request failed for %s", recipient)
         return False, _friendly_mail_error(exc)
+
+
+def _resend_error_message(body: str) -> str | None:
+    """Extract a human-readable message from a Resend error body."""
+    if not body:
+        return None
+    try:
+        data = json.loads(body)
+        if isinstance(data, dict):
+            for key in ('message', 'error', 'msg'):
+                val = data.get(key)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+            # Resend sometimes nests under 'error'
+            err = data.get('error')
+            if isinstance(err, dict):
+                for key in ('message', 'msg'):
+                    val = err.get(key)
+                    if isinstance(val, str) and val.strip():
+                        return val.strip()
+    except (ValueError, TypeError):
+        pass
+    text = body.strip()
+    return text[:200] if text else None
 
 
 def _friendly_mail_error(exc: Exception) -> str:
