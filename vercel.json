@@ -27,6 +27,10 @@
       "continue": true
     },
     {
+      "src": "/static/admin/(.*)",
+      "dest": "/api/index.py"
+    },
+    {
       "src": "/static/(.*)",
       "dest": "/dps_ravi/static/$1"
     },
